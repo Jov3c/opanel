@@ -13,7 +13,7 @@ export interface ChatDayHistory {
   messages: ChatMessage[]
 }
 
-export class ChatClient extends WebSocketClient<"init" | "message" | "send" | "sent" | "send-error" | "history" | "history-error" | "history-today"> {
+export class ChatClient extends WebSocketClient<"init" | "message" | "send" | "sent" | "send-error" | "history" | "history-error" | "history-today" | "history-dates"> {
   constructor(private readonly disconnected: () => void) {
     super("/socket/chat");
   }

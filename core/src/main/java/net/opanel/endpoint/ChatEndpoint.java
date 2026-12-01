@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -44,6 +45,7 @@ public final class ChatEndpoint extends BaseEndpoint {
     private final ChatFeature chat;
     private final List<Message> history = new ArrayList<>();
     private final List<Message> pendingArchive = new ArrayList<>();
+    private final TreeSet<LocalDate> availableDates = new TreeSet<>();
     private LocalDate liveDate = LocalDate.now();
     private record Client(String token, long lastSend) {}
 
@@ -61,6 +63,7 @@ public final class ChatEndpoint extends BaseEndpoint {
     public ChatEndpoint(WsConfig ws, OPanel plugin, ChatFeature chat) {
         super(ws, plugin);
         this.chat = chat;
+        loadAvailableDates();
         loadHistory();
         historyWriter.scheduleWithFixedDelay(this::flushHistory, 5, 5, TimeUnit.SECONDS);
         listener = event -> publish(event.time, event.name, event.uuid, event.text);
@@ -71,10 +74,33 @@ public final class ChatEndpoint extends BaseEndpoint {
     public synchronized void onConnect(WsContext ctx) {
         rollLiveDate();
         sendLiveHistory(ctx.session);
+        sendMessage(ctx.session, new Packet<>("history-dates", availableDateStrings()));
         clients.put(ctx.session, new Client(ctx.cookie("token"), 0L));
         subscribe(ctx.session, "send", String.class, this::sendChat);
         subscribe(ctx.session, "history", String.class, this::sendDayHistory);
 
+    }
+
+    private List<String> availableDateStrings() {
+        return availableDates.stream().map(LocalDate::toString).toList();
+    }
+
+    private void loadAvailableDates() {
+        if(!Files.isDirectory(ARCHIVE_DIRECTORY)) return;
+        try(var files = Files.list(ARCHIVE_DIRECTORY)) {
+            for(Path file : files.filter(Files::isRegularFile).toList()) {
+                String name = file.getFileName().toString();
+                if(!name.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}\\.jsonl")) continue;
+                try(var lines = Files.lines(file)) {
+                    LocalDate day = LocalDate.parse(name.substring(0, 10));
+                    if(lines.anyMatch(line -> parseArchivedMessage(line) != null)) availableDates.add(day);
+                } catch (IOException | java.io.UncheckedIOException | DateTimeParseException e) {
+                    plugin.logger.warn("Could not read chat archive date: " + name);
+                }
+            }
+        } catch (IOException | java.io.UncheckedIOException e) {
+            plugin.logger.warn("Could not list chat archives.");
+        }
     }
 
     private void sendLiveHistory(Session session) {
@@ -124,17 +150,20 @@ public final class ChatEndpoint extends BaseEndpoint {
         try(var reader = Files.newBufferedReader(file)) {
             String line;
             while((line = reader.readLine()) != null) {
-                try {
-                    Message message = GSON.fromJson(line, Message.class);
-                    if(message != null && message.name() != null && message.text() != null) {
-                        messages.put(message.id(), message);
-                    }
-                } catch (JsonParseException e) {
-                    // A partial final record after an interrupted write can be skipped.
-                }
+                Message message = parseArchivedMessage(line);
+                if(message != null) messages.put(message.id(), message);
             }
         }
         return messages;
+    }
+
+    private static Message parseArchivedMessage(String line) {
+        try {
+            Message message = GSON.fromJson(line, Message.class);
+            return message != null && message.name() != null && message.text() != null ? message : null;
+        } catch (JsonParseException e) {
+            return null;
+        }
     }
 
     private void archiveMessages(List<Message> snapshot) throws IOException {
@@ -205,12 +234,20 @@ public final class ChatEndpoint extends BaseEndpoint {
         Message message = new Message(++messageId, time, name, uuid, text);
         pendingArchive.add(message);
         rollLiveDate();
-        if(!messageDate(message).equals(liveDate)) return message.id();
-        history.add(message);
+        LocalDate date = messageDate(message);
+        boolean datesChanged = availableDates.add(date);
+        boolean liveMessage = date.equals(liveDate);
+        if(liveMessage) history.add(message);
+        if(!datesChanged && !liveMessage) return message.id();
+        var datesPacket = datesChanged ? new Packet<>("history-dates", availableDateStrings()) : null;
         for(var entry : List.copyOf(clients.entrySet())) {
             var session = entry.getKey();
-            if(isAuthorized(entry.getValue().token())) sendMessage(session, new Packet<>("message", message));
-            else session.close(1008, "Unauthorized.", org.eclipse.jetty.websocket.api.Callback.NOOP);
+            if(isAuthorized(entry.getValue().token())) {
+                if(datesPacket != null) sendMessage(session, datesPacket);
+                if(liveMessage) sendMessage(session, new Packet<>("message", message));
+            } else {
+                session.close(1008, "Unauthorized.", org.eclipse.jetty.websocket.api.Callback.NOOP);
+            }
         }
         return message.id();
     }
@@ -234,6 +271,7 @@ public final class ChatEndpoint extends BaseEndpoint {
                     for(Message message : saved) {
                         if(message == null || message.name() == null || message.text() == null) continue;
                         pendingArchive.add(message);
+                        availableDates.add(messageDate(message));
                         if(messageDate(message).equals(liveDate)) today.putIfAbsent(message.id(), message);
                     }
                 }
@@ -241,6 +279,7 @@ public final class ChatEndpoint extends BaseEndpoint {
                 plugin.logger.warn("Could not read legacy chat history.");
             }
         }
+        if(!today.isEmpty()) availableDates.add(liveDate);
         history.addAll(today.values());
         for(Message message : history) messageId = Math.max(messageId, message.id());
     }

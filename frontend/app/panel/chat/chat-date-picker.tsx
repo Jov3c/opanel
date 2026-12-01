@@ -9,10 +9,11 @@ const dayLabel = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeZon
 const weekdayLabel = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
 
 export function ChatDatePicker({
-  today, selected, onSelect
+  today, selected, availableDates, onSelect
 }: {
   today: string
   selected: string | null
+  availableDates: string[]
   onSelect: (date: string | null) => void
 }) {
   const [open, setOpen] = useState(false);
@@ -67,7 +68,7 @@ export function ChatDatePicker({
                 aria-label={dayLabel.format(day)}
                 aria-pressed={selected === value}
                 aria-current={today === value ? "date" : undefined}
-                disabled={value > today}
+                disabled={value > today || !availableDates.includes(value)}
                 onClick={() => select(value)}>
                 {i + 1}
               </Button>

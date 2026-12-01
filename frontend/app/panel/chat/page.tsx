@@ -23,6 +23,7 @@ export default function ChatPage() {
   const versionLoaded = data !== undefined;
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
+  const [availableDates, setAvailableDates] = useState<string[]>([]);
   const [today, setToday] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [dayHistory, setDayHistory] = useState<ChatDayHistory | null>(null);
@@ -69,6 +70,7 @@ export default function ChatPage() {
       setMessages(history);
       setStatus("connected");
     });
+    ws.subscribe("history-dates", (dates: string[]) => setAvailableDates(dates));
     ws.subscribe("history-today", (date: string) => setToday(date));
     ws.subscribe("history", (history: ChatDayHistory) => {
       if(history.date === requestedDate.current) setDayHistory(history);
@@ -212,7 +214,7 @@ export default function ChatPage() {
                 {status === "connected" ? $("chat.connected") : status === "connecting" ? $("chat.connecting") : $("chat.disconnected")}
               </span>
               <div className="flex items-center gap-2">
-                {today && <ChatDatePicker today={today} selected={selectedDate} onSelect={selectDate}/>}
+                {today && <ChatDatePicker today={today} selected={selectedDate} availableDates={availableDates} onSelect={selectDate}/>}
                 {status === "disconnected" && (
                   <Button variant="outline" size="sm" onClick={() => {
                     setStatus("connecting");

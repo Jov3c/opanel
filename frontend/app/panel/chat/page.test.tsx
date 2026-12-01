@@ -94,10 +94,17 @@ it("requests the selected date and switches back to live chat", () => {
   const archived = { id: 1, time: 1, name: "Server", text: "Archived message" };
   act(() => {
     listeners.get("init")?.([live]);
+    listeners.get("history-dates")?.(["2026-12-01"]);
     listeners.get("history-today")?.("2026-12-01");
   });
   fireEvent.click(screen.getByRole("button", { name: /chat\.date|按日期查看/ }));
   const date = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeZone: "UTC" }).format(new Date("2026-12-01"));
+  const unavailable = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeZone: "UTC" }).format(new Date("2026-12-02"));
+  expect(screen.getByRole("button", { name: unavailable })).toBeDisabled();
+  act(() => listeners.get("history-today")?.("2026-12-02"));
+  expect(screen.getByRole("button", { name: unavailable })).toBeDisabled();
+  act(() => listeners.get("history-dates")?.(["2026-12-01", "2026-12-02"]));
+  expect(screen.getByRole("button", { name: unavailable })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: date }));
   expect(send).toHaveBeenCalledWith("history", "2026-12-01");
   expect(screen.queryByText("Live message")).not.toBeInTheDocument();
