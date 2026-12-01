@@ -6,6 +6,7 @@ import com.mojang.brigadier.tree.CommandNode;
 import net.kyori.adventure.text.Component;
 import net.opanel.annotation.Rewrite;
 import net.opanel.paper_helper.BasePaperServer;
+import net.opanel.paper_helper.PaperChat;
 import net.opanel.paper_helper.utils.PaperUtils;
 import net.opanel.common.*;
 import net.opanel.exception.MissingPlayerCacheException;
@@ -147,15 +148,7 @@ public class PaperServer extends BasePaperServer implements OPanelServer, CodeOf
 
     @Override
     public void broadcastChat(String text, Consumer<Boolean> completed) {
-        runner.runTask(() -> {
-            boolean success = false;
-            try {
-                success = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "minecraft:say " + text);
-            } catch (RuntimeException e) {
-                plugin.getLogger().warning("Chat broadcast failed.");
-            }
-            completed.accept(success);
-        });
+        PaperChat.broadcast(plugin, runner, text, completed);
     }
 
     @Override

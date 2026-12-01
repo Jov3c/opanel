@@ -288,7 +288,7 @@ public final class ChatEndpoint extends BaseEndpoint {
         boolean liveMessage = date.equals(liveDate);
         if(liveMessage) {
             if(history.size() == PAGE_SIZE) {
-                history.removeFirst();
+                history.remove(0);
                 hasEarlierLiveMessages = true;
             }
             history.add(message);
