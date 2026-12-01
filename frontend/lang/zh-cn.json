@@ -820,7 +820,6 @@
   "chat.search-empty": "没有匹配的聊天记录",
   "chat.placeholder": "向全服广播消息…",
   "chat.send": "发送",
-  "chat.sending": "发送中…",
   "chat.failed": "消息发送失败",
   "chat.date": "按日期查看",
   "chat.previous-month": "上个月",

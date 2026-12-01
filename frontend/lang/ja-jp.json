@@ -820,7 +820,6 @@
   "chat.search-empty": "一致するメッセージがありません",
   "chat.placeholder": "全体にメッセージを送信…",
   "chat.send": "送信",
-  "chat.sending": "送信中…",
   "chat.failed": "メッセージを送信できませんでした",
   "chat.date": "日付で表示",
   "chat.previous-month": "前の月",

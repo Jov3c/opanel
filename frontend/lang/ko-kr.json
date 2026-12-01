@@ -820,7 +820,6 @@
   "chat.search-empty": "일치하는 메시지가 없습니다",
   "chat.placeholder": "전체 메시지 보내기…",
   "chat.send": "보내기",
-  "chat.sending": "보내는 중…",
   "chat.failed": "메시지를 보내지 못했습니다",
   "chat.date": "날짜별 보기",
   "chat.previous-month": "이전 달",

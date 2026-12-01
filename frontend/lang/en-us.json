@@ -820,7 +820,6 @@
   "chat.search-empty": "No matching messages",
   "chat.placeholder": "Broadcast a message…",
   "chat.send": "Send",
-  "chat.sending": "Sending…",
   "chat.failed": "Message could not be sent",
   "chat.date": "Browse by date",
   "chat.previous-month": "Previous month",

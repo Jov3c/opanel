@@ -297,7 +297,7 @@ export default function ChatPage() {
                     }}/>
                   <Button disabled={status !== "connected" || sending || !text.trim()} onClick={send}>
                     <Send />
-                    {sending ? $("chat.sending") : $("chat.send")}
+                    {$("chat.send")}
                   </Button>
                 </div>
                 {error && <p role="alert" className="mt-2 text-sm text-destructive">{error === "invalid" ? $("chat.invalid") : error === "rate" ? $("chat.rate") : $("chat.failed")}</p>}
