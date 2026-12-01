@@ -11,9 +11,11 @@ import { VersionContext } from "@/contexts/api-context";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { ChatClient, type ChatMessage } from "@/lib/ws/chat";
+import { ChatClient, type ChatDayHistory, type ChatMessage } from "@/lib/ws/chat";
+import { ChatDatePicker } from "./chat-date-picker";
 import { SubPage } from "../sub-page";
 
+const CHAT_HISTORY_LIMIT = 3000;
 const CHAT_PAGE_SIZE = 100;
 
 export default function ChatPage() {
@@ -22,6 +24,10 @@ export default function ChatPage() {
   const versionLoaded = data !== undefined;
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
+  const [today, setToday] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [dayHistory, setDayHistory] = useState<ChatDayHistory | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [renderLimit, setRenderLimit] = useState(CHAT_PAGE_SIZE);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [showSearch, setShowSearch] = useState(false);
@@ -37,6 +43,7 @@ export default function ChatPage() {
   const prependAnchor = useRef<{ element: Element, top: number } | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
+  const requestedDate = useRef<string | null>(null);
   const client = useRef<ChatClient>(null);
 
   useEffect(() => {
@@ -63,9 +70,16 @@ export default function ChatPage() {
       setMessages(history);
       setStatus("connected");
     });
+    ws.subscribe("history-today", (date: string) => setToday(date));
+    ws.subscribe("history", (history: ChatDayHistory) => {
+      if(history.date === requestedDate.current) setDayHistory(history);
+    });
+    ws.subscribe("history-error", (date: string) => {
+      if(date === requestedDate.current) setHistoryError(date);
+    });
     ws.subscribe("message", (message: ChatMessage) => {
       if(message.uuid) pendingAnimations.current.push(message.id);
-      setMessages((history) => [...history.slice(-199), message]);
+      setMessages((history) => [...history.slice(1 - CHAT_HISTORY_LIMIT), message]);
     });
     ws.subscribe("sent", (id: number) => {
       pendingAnimations.current.push(id);
@@ -84,6 +98,10 @@ export default function ChatPage() {
     };
   }, [supported, attempt, versionLoaded]);
 
+  useEffect(() => {
+    if(selectedDate && status === "connected") client.current?.send("history", selectedDate);
+  }, [selectedDate, status]);
+
   const scrollToLatest = () => {
     const element = viewport.current;
     if(element) element.scrollTop = element.scrollHeight;
@@ -91,18 +109,18 @@ export default function ChatPage() {
 
   useEffect(() => {
     if(followLatest.current) scrollToLatest();
-  }, [messages]);
+  }, [messages, dayHistory]);
 
   useEffect(() => {
     const ids = pendingAnimations.current.splice(0);
-    if(!ids.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if(selectedDate || !ids.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     for(const id of ids) {
       viewport.current?.querySelector(`[data-chat-message-id="${id}"]`)?.animate(
         [{ opacity: 0.55, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
         { duration: 160, easing: "ease-out" }
       );
     }
-  }, [messages, sentMessageId]);
+  }, [messages, sentMessageId, selectedDate]);
 
   useKeydown("f", { ctrl: true }, (event) => {
     if(!supported) return;
@@ -117,13 +135,20 @@ export default function ChatPage() {
   });
 
   const matchingMessages = useMemo(() => {
-    if(!searchString) return messages;
+    const source = selectedDate ? (dayHistory?.date === selectedDate ? dayHistory.messages : []) : messages;
+    if(!searchString) return source;
     const filter = searchRegexMode ? parseSearchRegex(searchString) : searchString;
-    return messages.filter(({ name, text }) => (
+    return source.filter(({ name, text }) => (
       matchesSearch(name, filter, searchCaseSensitive) || matchesSearch(text, filter, searchCaseSensitive)
     ));
-  }, [messages, searchString, searchRegexMode, searchCaseSensitive]);
+  }, [messages, dayHistory, selectedDate, searchString, searchRegexMode, searchCaseSensitive]);
   const visibleMessages = matchingMessages.slice(-renderLimit);
+  const emptyMessage = selectedDate && historyError === selectedDate
+    ? $("chat.history-failed")
+    : selectedDate && dayHistory?.date !== selectedDate && status === "connected"
+      ? $("chat.history-loading")
+      : $(searchString ? "chat.search-empty" : "chat.empty");
+
   useLayoutEffect(() => {
     const element = viewport.current;
     if(!element) return;
@@ -141,6 +166,15 @@ export default function ChatPage() {
     followLatest.current = true;
     setAwayFromBottom(false);
     setRenderLimit(CHAT_PAGE_SIZE);
+  };
+
+  const selectDate = (date: string | null) => {
+    if(date === selectedDate) return;
+    requestedDate.current = date;
+    setSelectedDate(date);
+    setDayHistory(null);
+    setHistoryError(null);
+    resetHistoryWindow();
   };
 
   const loadEarlier = () => {
@@ -178,14 +212,17 @@ export default function ChatPage() {
                 <span className={cn("size-2 rounded-full bg-muted-foreground", status === "connected" && "bg-green-500")}/>
                 {status === "connected" ? $("chat.connected") : status === "connecting" ? $("chat.connecting") : $("chat.disconnected")}
               </span>
-              {status === "disconnected" && (
-                <Button variant="outline" size="sm" onClick={() => {
-                  setStatus("connecting");
-                  setAttempt((value) => value + 1);
-                }}>
-                  {$("chat.reconnect")}
-                </Button>
-              )}
+              <div className="flex items-center gap-2">
+                {today && <ChatDatePicker today={today} selected={selectedDate} onSelect={selectDate}/>}
+                {status === "disconnected" && (
+                  <Button variant="outline" size="sm" onClick={() => {
+                    setStatus("connecting");
+                    setAttempt((value) => value + 1);
+                  }}>
+                    {$("chat.reconnect")}
+                  </Button>
+                )}
+              </div>
             </div>
             {showSearch && (
               <div className="border-b px-4 py-2">
@@ -224,7 +261,7 @@ export default function ChatPage() {
                     </Button>
                   </div>
                 )}
-                {visibleMessages.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{$(searchString ? "chat.search-empty" : "chat.empty")}</p>}
+                {visibleMessages.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>}
                 {visibleMessages.map(({ id, name, uuid, text, time }) => (
                   <div key={id} className={cn("flex flex-col items-start gap-1", !uuid && "items-end")}>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -247,24 +284,26 @@ export default function ChatPage() {
                 </Button>
               )}
             </div>
-            <div className="border-t p-3">
-              <div className="flex items-center gap-2">
-                <Input
-                  aria-label={$("chat.placeholder")}
-                  placeholder={$("chat.placeholder")}
-                  value={text}
-                  readOnly={sending}
-                  onChange={(event) => setText(event.target.value)}
-                  onKeyDown={(event) => {
-                    if(event.key === "Enter" && !event.nativeEvent.isComposing) send();
-                  }}/>
-                <Button disabled={status !== "connected" || sending || !text.trim()} onClick={send}>
-                  <Send />
-                  {sending ? $("chat.sending") : $("chat.send")}
-                </Button>
+            {!selectedDate && (
+              <div className="border-t p-3">
+                <div className="flex items-center gap-2">
+                  <Input
+                    aria-label={$("chat.placeholder")}
+                    placeholder={$("chat.placeholder")}
+                    value={text}
+                    readOnly={sending}
+                    onChange={(event) => setText(event.target.value)}
+                    onKeyDown={(event) => {
+                      if(event.key === "Enter" && !event.nativeEvent.isComposing) send();
+                    }}/>
+                  <Button disabled={status !== "connected" || sending || !text.trim()} onClick={send}>
+                    <Send />
+                    {sending ? $("chat.sending") : $("chat.send")}
+                  </Button>
+                </div>
+                {error && <p role="alert" className="mt-2 text-sm text-destructive">{error === "invalid" ? $("chat.invalid") : error === "rate" ? $("chat.rate") : $("chat.failed")}</p>}
               </div>
-              {error && <p role="alert" className="mt-2 text-sm text-destructive">{error === "invalid" ? $("chat.invalid") : error === "rate" ? $("chat.rate") : $("chat.failed")}</p>}
-            </div>
+            )}
           </section>
         )}
     </SubPage>

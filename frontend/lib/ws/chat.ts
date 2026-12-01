@@ -8,7 +8,12 @@ export interface ChatMessage {
   text: string
 }
 
-export class ChatClient extends WebSocketClient<"init" | "message" | "send" | "sent" | "send-error"> {
+export interface ChatDayHistory {
+  date: string
+  messages: ChatMessage[]
+}
+
+export class ChatClient extends WebSocketClient<"init" | "message" | "send" | "sent" | "send-error" | "history" | "history-error" | "history-today"> {
   constructor(private readonly disconnected: () => void) {
     super("/socket/chat");
   }
