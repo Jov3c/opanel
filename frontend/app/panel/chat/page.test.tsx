@@ -96,6 +96,28 @@ it("keeps the earliest loaded message and cursor while new live messages arrive"
   expect(screen.queryByText("Message 1")).not.toBeInTheDocument();
 });
 
+it("scrolls to the latest message when the paused list has not changed", () => {
+  const { container } = render(
+    <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
+      <ChatPage/>
+    </VersionContext.Provider>
+  );
+  act(() => listeners.get("init")?.(page(Array.from({ length: 100 }, (_, index) => message(index + 1)))));
+  const viewport = container.querySelector<HTMLDivElement>(".o-scrollbar")!;
+  let scrollTop = 200;
+  Object.defineProperties(viewport, {
+    scrollHeight: { value: 1200 },
+    clientHeight: { value: 300 },
+    scrollTop: {
+      get: () => scrollTop,
+      set: (value: number) => { scrollTop = Math.min(value, 900); }
+    }
+  });
+  fireEvent.scroll(viewport);
+  fireEvent.click(screen.getByRole("button", { name: /chat\.latest|回到最新消息/ }));
+  expect(viewport.scrollTop).toBe(900);
+});
+
 it("requests the selected date and switches back to live chat", async () => {
   render(
     <VersionContext.Provider value={createMockVersionContext({ chat: true })}>

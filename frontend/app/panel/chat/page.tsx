@@ -197,7 +197,7 @@ export default function ChatPage() {
     } else if(followLatest.current) {
       scrollToLatest();
     }
-  }, [visibleMessages]);
+  }, [visibleMessages, pausedLiveHistory]);
 
   const resetHistoryWindow = () => {
     pendingHistory.current = null;
