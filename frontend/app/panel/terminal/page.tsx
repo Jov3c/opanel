@@ -9,7 +9,7 @@ import {
   useRef,
   useState
 } from "react";
-import { ArrowUp, CaseSensitive, Filter, Maximize, Minimize, Pen, Plus, Regex, TextSearch, X } from "lucide-react";
+import { ArrowUp, Filter, Maximize, Minimize, Pen, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { TerminalViewer } from "@/components/terminal-viewer";
@@ -32,12 +32,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput
-} from "@/components/ui/input-group";
+import { MessageSearch, parseSearchRegex } from "@/components/message-search";
 import { useKeydown } from "@/hooks/use-keydown";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -46,14 +41,6 @@ const MCDR_AUTOCOMPLETE_LIST = [
   "MCDR",
   "help"
 ];
-
-function parseRegex(regex: string): RegExp {
-  try {
-    return new RegExp(regex);
-  } catch {
-    return new RegExp("");
-  }
-}
 
 export default function Terminal() {
   const isMobile = useIsMobile();
@@ -77,7 +64,6 @@ export default function Terminal() {
   const [searchString, setSearchString] = useState("");
   const [searchCaseSensitive, setSearchCaseSensitive] = useState(false);
   const [searchRegexMode, setSearchRegexMode] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSend = useCallback(() => {
     if(!inputRef.current || !client) return;
@@ -223,12 +209,6 @@ export default function Terminal() {
     setShowSearchBox(true);
   });
 
-  useKeydown("a", { ctrl: true }, (e) => {
-    if(showSearchBox) {
-      searchInputRef.current?.select();
-    }
-  });
-
   useKeydown("Escape", {}, () => {
     if(showSearchBox) {
       setSearchString("");
@@ -249,7 +229,7 @@ export default function Terminal() {
         <TerminalViewer
           client={client}
           levels={getLogLevels(showInfoLevel, showWarnLevel, showErrorLevel)}
-          filter={searchRegexMode ? parseRegex(searchString) : searchString}
+          filter={searchRegexMode ? parseSearchRegex(searchString) : searchString}
           filterCaseSensitive={searchCaseSensitive}
           className="flex-1 min-h-0 border-none"/>
         <div className="shrink-0 px-3 pt-1 flex justify-between items-center max-md:flex-col max-md:items-start max-md:gap-2">
@@ -314,36 +294,14 @@ export default function Terminal() {
           </div>
           {showSearchBox && (
             <div className="min-w-72 py-1 min-md:self-end max-sm:min-w-full">
-              <InputGroup className="h-6 rounded-sm">
-                <InputGroupAddon className="pl-2">
-                  <TextSearch />
-                </InputGroupAddon>
-                <InputGroupInput
-                  autoFocus
-                  placeholder={$("terminal.filter.placeholder")}
-                  value={searchString}
-                  onChange={(e) => setSearchString(e.target.value)}
-                  className={cn("px-2 text-xs!", googleSansCode.className)}
-                  ref={searchInputRef}/>
-                <InputGroupAddon align="inline-end" className="pr-2 gap-0 *:px-1.5!">
-                  <InputGroupButton
-                    onClick={() => {
-                      setSearchCaseSensitive((prev) => !prev);
-                      searchInputRef.current?.focus();
-                    }}
-                    className={cn("cursor-pointer transition-none hover:text-muted-foreground hover:bg-transparent!", searchCaseSensitive && "text-theme hover:text-theme")}>
-                    <CaseSensitive className="size-4"/>
-                  </InputGroupButton>
-                  <InputGroupButton
-                    onClick={() => {
-                      setSearchRegexMode((prev) => !prev);
-                      searchInputRef.current?.focus();
-                    }}
-                    className={cn("cursor-pointer transition-none hover:text-muted-foreground hover:bg-transparent!", searchRegexMode && "text-theme hover:text-theme")}>
-                    <Regex />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              </InputGroup>
+              <MessageSearch
+                placeholder={$("terminal.filter.placeholder")}
+                searchString={searchString}
+                setSearchString={setSearchString}
+                searchCaseSensitive={searchCaseSensitive}
+                setSearchCaseSensitive={setSearchCaseSensitive}
+                searchRegexMode={searchRegexMode}
+                setSearchRegexMode={setSearchRegexMode}/>
             </div>
           )}
         </div>

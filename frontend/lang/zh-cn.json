@@ -816,6 +816,8 @@
   "chat.disconnected": "已断开",
   "chat.reconnect": "重新连接",
   "chat.empty": "暂无聊天消息",
+  "chat.search": "搜索聊天记录…",
+  "chat.search-empty": "没有匹配的聊天记录",
   "chat.placeholder": "向全服广播消息…",
   "chat.send": "发送",
   "chat.sending": "发送中…",

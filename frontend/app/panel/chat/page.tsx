@@ -2,6 +2,8 @@
 
 import { useContext, useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
+import { MessageSearch, matchesSearch, parseSearchRegex } from "@/components/message-search";
+import { useKeydown } from "@/hooks/use-keydown";
 import { PlayerAvatar } from "@/components/player-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +21,10 @@ export default function ChatPage() {
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchString, setSearchString] = useState("");
+  const [searchCaseSensitive, setSearchCaseSensitive] = useState(false);
+  const [searchRegexMode, setSearchRegexMode] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<"invalid" | "rate" | "failed" | null>(null);
@@ -72,6 +78,21 @@ export default function ChatPage() {
     if(followLatest.current) scrollToLatest();
   }, [messages]);
 
+  useKeydown("f", { ctrl: true }, (event) => {
+    if(!supported) return;
+    event.preventDefault();
+    setShowSearch(true);
+  });
+  useKeydown("Escape", {}, () => {
+    setShowSearch(false);
+    setSearchString("");
+  });
+
+  const filter = searchRegexMode ? parseSearchRegex(searchString) : searchString;
+  const visibleMessages = messages.filter(({ name, text }) => (
+    matchesSearch(name, filter, searchCaseSensitive) || matchesSearch(text, filter, searchCaseSensitive)
+  ));
+
   const send = () => {
     if(status !== "connected" || sending || !client.current || !text.trim()) return;
     if([...text].length > 256) {
@@ -108,6 +129,18 @@ export default function ChatPage() {
                 </Button>
               )}
             </div>
+            {showSearch && (
+              <div className="border-b px-4 py-2">
+                <MessageSearch
+                  placeholder={$("chat.search")}
+                  searchString={searchString}
+                  setSearchString={setSearchString}
+                  searchCaseSensitive={searchCaseSensitive}
+                  setSearchCaseSensitive={setSearchCaseSensitive}
+                  searchRegexMode={searchRegexMode}
+                  setSearchRegexMode={setSearchRegexMode}/>
+              </div>
+            )}
             <div className="relative flex min-h-0 flex-1 flex-col">
               <div
                 ref={viewport}
@@ -117,8 +150,8 @@ export default function ChatPage() {
                   followLatest.current = nearBottom;
                   setAwayFromBottom(!nearBottom);
                 }}>
-                {messages.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{$("chat.empty")}</p>}
-                {messages.map(({ id, name, uuid, text, time }) => (
+                {visibleMessages.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{$(searchString ? "chat.search-empty" : "chat.empty")}</p>}
+                {visibleMessages.map(({ id, name, uuid, text, time }) => (
                   <div key={id} className={cn("flex flex-col items-start gap-1", !uuid && "items-end")}>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       {uuid && <PlayerAvatar name={name} className="rounded-sm"/>}

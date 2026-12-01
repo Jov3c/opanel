@@ -816,6 +816,8 @@
   "chat.disconnected": "切断済み",
   "chat.reconnect": "再接続",
   "chat.empty": "メッセージはまだありません",
+  "chat.search": "チャット履歴を検索…",
+  "chat.search-empty": "一致するメッセージがありません",
   "chat.placeholder": "全体にメッセージを送信…",
   "chat.send": "送信",
   "chat.sending": "送信中…",

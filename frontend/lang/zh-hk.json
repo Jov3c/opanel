@@ -816,6 +816,8 @@
   "chat.disconnected": "已斷線",
   "chat.reconnect": "重新連線",
   "chat.empty": "暫無聊天訊息",
+  "chat.search": "搜尋聊天記錄…",
+  "chat.search-empty": "沒有符合的聊天記錄",
   "chat.placeholder": "向全服廣播訊息…",
   "chat.send": "傳送",
   "chat.sending": "傳送中…",

@@ -816,6 +816,8 @@
   "chat.disconnected": "Déconnecté",
   "chat.reconnect": "Reconnecter",
   "chat.empty": "Aucun message",
+  "chat.search": "Rechercher dans le chat…",
+  "chat.search-empty": "Aucun message correspondant",
   "chat.placeholder": "Diffuser un message…",
   "chat.send": "Envoyer",
   "chat.sending": "Envoi…",
