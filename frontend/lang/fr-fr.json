@@ -822,6 +822,7 @@
   "chat.send": "Envoyer",
   "chat.sending": "Envoi…",
   "chat.failed": "Échec de l’envoi",
+  "chat.load-earlier": "Charger les messages précédents",
   "chat.latest": "Aller au dernier message",
   "chat.unavailable": "Le chat est indisponible sur ce serveur",
   "chat.invalid": "Saisissez une ligne de 1 à 256 caractères",

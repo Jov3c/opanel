@@ -822,6 +822,7 @@
   "chat.send": "傳送",
   "chat.sending": "傳送中…",
   "chat.failed": "訊息傳送失敗",
+  "chat.load-earlier": "載入較早的訊息",
   "chat.latest": "返回最新訊息",
   "chat.unavailable": "此伺服器暫不支援聊天",
   "chat.invalid": "請輸入 1 至 256 個字元的單行訊息",

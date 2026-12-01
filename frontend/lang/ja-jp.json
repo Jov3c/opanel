@@ -822,6 +822,7 @@
   "chat.send": "送信",
   "chat.sending": "送信中…",
   "chat.failed": "メッセージを送信できませんでした",
+  "chat.load-earlier": "以前のメッセージを読み込む",
   "chat.latest": "最新のメッセージへ",
   "chat.unavailable": "このサーバーではチャットを利用できません",
   "chat.invalid": "1～256文字の1行のメッセージを入力してください",

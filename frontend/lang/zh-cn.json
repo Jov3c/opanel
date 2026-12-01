@@ -822,6 +822,7 @@
   "chat.send": "发送",
   "chat.sending": "发送中…",
   "chat.failed": "消息发送失败",
+  "chat.load-earlier": "加载更早的消息",
   "chat.latest": "回到最新消息",
   "chat.unavailable": "此服务端暂不支持聊天",
   "chat.invalid": "请输入 1 至 256 个字符的单行消息",

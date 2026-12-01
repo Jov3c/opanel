@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Send } from "lucide-react";
 import { MessageSearch, matchesSearch, parseSearchRegex } from "@/components/message-search";
 import { useKeydown } from "@/hooks/use-keydown";
@@ -14,12 +14,15 @@ import { cn } from "@/lib/utils";
 import { ChatClient, type ChatMessage } from "@/lib/ws/chat";
 import { SubPage } from "../sub-page";
 
+const CHAT_PAGE_SIZE = 100;
+
 export default function ChatPage() {
   const data = useContext(VersionContext);
   const supported = data?.chat === true;
   const versionLoaded = data !== undefined;
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
+  const [renderLimit, setRenderLimit] = useState(CHAT_PAGE_SIZE);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [showSearch, setShowSearch] = useState(false);
   const [searchString, setSearchString] = useState("");
@@ -31,6 +34,7 @@ export default function ChatPage() {
   const [error, setError] = useState<"invalid" | "rate" | "failed" | null>(null);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
   const pendingAnimations = useRef<number[]>([]);
+  const prependAnchor = useRef<{ element: Element, top: number } | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
   const client = useRef<ChatClient>(null);
@@ -52,6 +56,10 @@ export default function ChatPage() {
       emitter.emit("loading-done");
       pendingAnimations.current = [];
       setSentMessageId(null);
+      prependAnchor.current = null;
+      followLatest.current = true;
+      setAwayFromBottom(false);
+      setRenderLimit(CHAT_PAGE_SIZE);
       setMessages(history);
       setStatus("connected");
     });
@@ -102,14 +110,46 @@ export default function ChatPage() {
     setShowSearch(true);
   });
   useKeydown("Escape", {}, () => {
+    if(!showSearch) return;
     setShowSearch(false);
     setSearchString("");
+    resetHistoryWindow();
   });
 
-  const filter = searchRegexMode ? parseSearchRegex(searchString) : searchString;
-  const visibleMessages = messages.filter(({ name, text }) => (
-    matchesSearch(name, filter, searchCaseSensitive) || matchesSearch(text, filter, searchCaseSensitive)
-  ));
+  const matchingMessages = useMemo(() => {
+    if(!searchString) return messages;
+    const filter = searchRegexMode ? parseSearchRegex(searchString) : searchString;
+    return messages.filter(({ name, text }) => (
+      matchesSearch(name, filter, searchCaseSensitive) || matchesSearch(text, filter, searchCaseSensitive)
+    ));
+  }, [messages, searchString, searchRegexMode, searchCaseSensitive]);
+  const visibleMessages = matchingMessages.slice(-renderLimit);
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    if(!element) return;
+    const anchor = prependAnchor.current;
+    prependAnchor.current = null;
+    if(anchor?.element.isConnected) {
+      element.scrollTop += anchor.element.getBoundingClientRect().top - anchor.top;
+    } else if(followLatest.current) {
+      scrollToLatest();
+    }
+  }, [renderLimit, searchString, searchRegexMode, searchCaseSensitive]);
+
+  const resetHistoryWindow = () => {
+    prependAnchor.current = null;
+    followLatest.current = true;
+    setAwayFromBottom(false);
+    setRenderLimit(CHAT_PAGE_SIZE);
+  };
+
+  const loadEarlier = () => {
+    const firstMessage = viewport.current?.querySelector("[data-chat-message-id]");
+    if(!firstMessage) return;
+    followLatest.current = false;
+    prependAnchor.current = { element: firstMessage, top: firstMessage.getBoundingClientRect().top };
+    setRenderLimit((limit) => limit + CHAT_PAGE_SIZE);
+  };
 
   const send = () => {
     if(status !== "connected" || sending || !client.current || !text.trim()) return;
@@ -152,11 +192,20 @@ export default function ChatPage() {
                 <MessageSearch
                   placeholder={$("chat.search")}
                   searchString={searchString}
-                  setSearchString={setSearchString}
+                  setSearchString={(value) => {
+                    setSearchString(value);
+                    resetHistoryWindow();
+                  }}
                   searchCaseSensitive={searchCaseSensitive}
-                  setSearchCaseSensitive={setSearchCaseSensitive}
+                  setSearchCaseSensitive={(value) => {
+                    setSearchCaseSensitive(value);
+                    resetHistoryWindow();
+                  }}
                   searchRegexMode={searchRegexMode}
-                  setSearchRegexMode={setSearchRegexMode}/>
+                  setSearchRegexMode={(value) => {
+                    setSearchRegexMode(value);
+                    resetHistoryWindow();
+                  }}/>
               </div>
             )}
             <div className="relative flex min-h-0 flex-1 flex-col">
@@ -168,6 +217,13 @@ export default function ChatPage() {
                   followLatest.current = nearBottom;
                   setAwayFromBottom(!nearBottom);
                 }}>
+                {matchingMessages.length > renderLimit && (
+                  <div className="text-center">
+                    <Button variant="outline" size="sm" onClick={loadEarlier}>
+                      {$("chat.load-earlier")}
+                    </Button>
+                  </div>
+                )}
                 {visibleMessages.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{$(searchString ? "chat.search-empty" : "chat.empty")}</p>}
                 {visibleMessages.map(({ id, name, uuid, text, time }) => (
                   <div key={id} className={cn("flex flex-col items-start gap-1", !uuid && "items-end")}>
@@ -184,8 +240,7 @@ export default function ChatPage() {
               </div>
               {awayFromBottom && (
                 <Button variant="outline" size="sm" className="absolute bottom-2 left-1/2 -translate-x-1/2" onClick={() => {
-                  followLatest.current = true;
-                  setAwayFromBottom(false);
+                  resetHistoryWindow();
                   scrollToLatest();
                 }}>
                   {$("chat.latest")}

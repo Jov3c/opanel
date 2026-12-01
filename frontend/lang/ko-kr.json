@@ -822,6 +822,7 @@
   "chat.send": "보내기",
   "chat.sending": "보내는 중…",
   "chat.failed": "메시지를 보내지 못했습니다",
+  "chat.load-earlier": "이전 메시지 불러오기",
   "chat.latest": "최신 메시지로 이동",
   "chat.unavailable": "이 서버에서는 채팅을 사용할 수 없습니다",
   "chat.invalid": "1~256자의 메시지를 한 줄로 입력하세요",
