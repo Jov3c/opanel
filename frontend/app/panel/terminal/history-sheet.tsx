@@ -54,7 +54,7 @@ export function HistorySheet({
             <Trash2 />
           </Button>
         </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <div className="min-h-0 flex-1 overflow-y-auto o-scrollbar px-4 pb-4">
           {history.map((command, i) => (
             <Button
               variant="ghost"

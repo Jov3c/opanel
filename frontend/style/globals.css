@@ -186,6 +186,15 @@
   .image-pixelated {
     image-rendering: pixelated;
   }
+  .o-page-scrollbar {
+    @apply scrollbar scrollbar-w-[2px] scrollbar-h-[2px] scrollbar-thumb-transparent scrollbar-thumb-rounded-full scrollbar-track-transparent;
+  }
+  .o-page-scrollbar:is(:hover, :focus-within, :active) {
+    @apply scrollbar-thumb-muted-foreground/45;
+  }
+  .o-main-scrollbar {
+    @apply scrollbar-w-[5px] scrollbar-h-[5px];
+  }
   .o-scrollbar {
     @apply scrollbar scrollbar-w-1 scrollbar-h-1 scrollbar-thumb-muted-foreground scrollbar-thumb-rounded-full scrollbar-track-transparent;
   }

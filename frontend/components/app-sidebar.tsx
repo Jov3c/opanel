@@ -164,7 +164,7 @@ export function AppSidebar() {
         <Logo size={26}/>
         <h1 className={cn("m-2 text-lg text-theme font-semibold select-none group-data-[state=collapsed]:hidden", minecraftAE.className)}>OPanel</h1>
       </SidebarHeader>
-      <SidebarContent animatedHighlight className="bg-background">
+      <SidebarContent animatedHighlight className="bg-background o-page-scrollbar">
         <SidebarGroup>
           <SidebarGroupLabel>{$("sidebar.server")}</SidebarGroupLabel>
           <SidebarGroupContent>

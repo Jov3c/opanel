@@ -22,7 +22,7 @@ export function FilesEditorSidebarList({ className, ...props }: React.ComponentP
   return (
     <div
       data-slot="files-editor-sidebar-list"
-      className={cn("flex-1 flex flex-col overflow-y-auto", className)}
+      className={cn("flex-1 flex flex-col overflow-y-auto o-scrollbar", className)}
       {...props}/>
   );
 }

@@ -219,7 +219,7 @@ export default function Logs() {
         pagination
         paginationQueryKey="page"
         fallbackMessage={$("logs.empty")}
-        className="overflow-y-auto"/>
+        className="overflow-y-auto o-scrollbar"/>
     </SubPage>
   );
 }

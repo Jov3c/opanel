@@ -61,7 +61,7 @@ export default function Tasks() {
       pageClassName="min-h-0"
       className="flex-1 min-h-0">
       <FilesEditor className="min-lg:*:flex-1">
-        <FilesEditorSidebar className="h-full min-h-0 block overflow-y-auto o-scrollbar">
+        <FilesEditorSidebar className="h-full min-h-0 block overflow-y-auto">
           <FilesEditorSidebarList className="h-fit grid grid-cols-2 max-sm:grid-cols-1 gap-2 *:h-20 *:rounded-sm">
             {
               loading

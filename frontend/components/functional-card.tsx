@@ -53,7 +53,7 @@ export function FunctionalCard({
           </Button>
         )}
       </div>
-      <div className={cn(innerClassName, "overflow-auto")} data-testid="functional-card-content">
+      <div className={cn(innerClassName, "overflow-auto o-scrollbar")} data-testid="functional-card-content">
         {children}
       </div>
     </Card>

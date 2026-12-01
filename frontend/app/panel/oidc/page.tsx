@@ -116,7 +116,7 @@ export default function OIDCConfiguration() {
           </ConfigSection>
           <h2 className="text-lg font-semibold mt-6 mb-3">{$("oidc.item.allowed-users")}</h2>
           <div className="bg-background dark:bg-transparent border rounded-md flex flex-col overflow-hidden max-h-[360px]">
-            <div className="overflow-y-auto">
+            <div className="overflow-y-auto o-scrollbar">
               {allowedUserIds.length === 0 ? (
                 <span className="block px-4 py-3 text-sm text-muted-foreground">
                   {$("oidc.item.allowed-users.empty")}
