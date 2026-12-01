@@ -45,6 +45,7 @@ public final class ChatEndpoint extends BaseEndpoint {
 
     private record HistoryRequest(long requestId, String date, Long before, String query, boolean caseSensitive) {}
     private record HistoryPage(long requestId, List<Message> messages, boolean hasEarlier) {}
+    private record ArchiveStatus(boolean retrying, Map<LocalDate, Long> dropped) {}
 
     private record Message(long id, long time, String name, String uuid, String text) {}
 
@@ -52,6 +53,7 @@ public final class ChatEndpoint extends BaseEndpoint {
     private final List<Message> history = new ArrayList<>();
     private final List<Message> pendingArchive = new ArrayList<>();
     private final TreeSet<LocalDate> availableDates = new TreeSet<>();
+    private final Map<LocalDate, Long> droppedArchiveMessages = new HashMap<>();
     private boolean hasEarlierLiveMessages;
     private LocalDate liveDate = LocalDate.now();
     private record Client(String token, long lastSend) {}
@@ -66,6 +68,7 @@ public final class ChatEndpoint extends BaseEndpoint {
     private long messageId = System.currentTimeMillis() * 1000;
     private boolean reconcileArchive = true;
     private boolean archiveQueueFull;
+    private boolean archiveRetrying;
     private boolean closed;
 
     public ChatEndpoint(WsConfig ws, OPanel plugin, ChatFeature chat) {
@@ -83,6 +86,7 @@ public final class ChatEndpoint extends BaseEndpoint {
         rollLiveDate();
         sendLiveHistory(ctx.session);
         sendMessage(ctx.session, new Packet<>("history-dates", availableDateStrings()));
+        sendMessage(ctx.session, archiveStatusPacket());
         clients.put(ctx.session, new Client(ctx.cookie("token"), 0L));
         subscribe(ctx.session, "send", String.class, this::sendChat);
         subscribe(ctx.session, "history", HistoryRequest.class, this::sendDayHistory);
@@ -90,6 +94,16 @@ public final class ChatEndpoint extends BaseEndpoint {
 
     private List<String> availableDateStrings() {
         return availableDates.stream().map(LocalDate::toString).toList();
+    }
+
+    private Packet<ArchiveStatus> archiveStatusPacket() {
+        return new Packet<>("archive-status", new ArchiveStatus(archiveRetrying, Map.copyOf(droppedArchiveMessages)));
+    }
+
+    private void broadcastArchiveUpdate(Packet<?> packet) {
+        for(var entry : List.copyOf(clients.entrySet())) {
+            if(isAuthorized(entry.getValue().token())) sendMessage(entry.getKey(), packet);
+        }
     }
 
     private void loadAvailableDates() {
@@ -216,6 +230,11 @@ public final class ChatEndpoint extends BaseEndpoint {
                 }
             }
             if(!lines.isEmpty()) Files.writeString(file, lines, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            synchronized(this) {
+                if(availableDates.add(day)) {
+                    broadcastArchiveUpdate(new Packet<>("history-dates", availableDateStrings()));
+                }
+            }
         }
     }
 
@@ -266,7 +285,6 @@ public final class ChatEndpoint extends BaseEndpoint {
         enqueueArchive(message);
         rollLiveDate();
         LocalDate date = messageDate(message);
-        boolean datesChanged = availableDates.add(date);
         boolean liveMessage = date.equals(liveDate);
         if(liveMessage) {
             if(history.size() == PAGE_SIZE) {
@@ -275,13 +293,11 @@ public final class ChatEndpoint extends BaseEndpoint {
             }
             history.add(message);
         }
-        if(!datesChanged && !liveMessage) return message.id();
-        var datesPacket = datesChanged ? new Packet<>("history-dates", availableDateStrings()) : null;
+        if(!liveMessage) return message.id();
         for(var entry : List.copyOf(clients.entrySet())) {
             var session = entry.getKey();
             if(isAuthorized(entry.getValue().token())) {
-                if(datesPacket != null) sendMessage(session, datesPacket);
-                if(liveMessage) sendMessage(session, new Packet<>("message", message));
+                sendMessage(session, new Packet<>("message", message));
             } else {
                 session.close(1008, "Unauthorized.", org.eclipse.jetty.websocket.api.Callback.NOOP);
             }
@@ -297,9 +313,13 @@ public final class ChatEndpoint extends BaseEndpoint {
     private void enqueueArchive(Message message) {
         if(pendingArchive.size() < ARCHIVE_QUEUE_LIMIT) {
             pendingArchive.add(message);
-        } else if(!archiveQueueFull) {
-            archiveQueueFull = true;
-            plugin.logger.warn("Chat archive queue is full. New messages will be skipped until saving resumes.");
+        } else {
+            droppedArchiveMessages.merge(messageDate(message), 1L, Long::sum);
+            if(!archiveQueueFull) {
+                archiveQueueFull = true;
+                plugin.logger.warn("Chat archive queue is full. New messages will be skipped until saving resumes.");
+            }
+            broadcastArchiveUpdate(archiveStatusPacket());
         }
     }
 
@@ -342,11 +362,21 @@ public final class ChatEndpoint extends BaseEndpoint {
             synchronized(this) {
                 pendingArchive.subList(0, snapshot.size()).clear();
                 archiveQueueFull = false;
+                if(archiveRetrying) {
+                    archiveRetrying = false;
+                    broadcastArchiveUpdate(archiveStatusPacket());
+                }
             }
             reconcileArchive = false;
         } catch (IOException e) {
             reconcileArchive = true;
-            plugin.logger.warn("Could not save chat history.");
+            synchronized(this) {
+                if(!archiveRetrying) {
+                    archiveRetrying = true;
+                    plugin.logger.warn("Could not save chat history. Retrying.");
+                    broadcastArchiveUpdate(archiveStatusPacket());
+                }
+            }
         }
     }
 

@@ -826,6 +826,8 @@
   "chat.next-month": "下个月",
   "chat.live": "返回实时聊天",
   "chat.history-loading": "正在加载当天的消息…",
+  "chat.archive-retrying": "聊天记录写入失败，正在重试…",
+  "chat.archive-dropped": "{0} 有 {1} 条聊天消息未能归档。",
   "chat.error.history": "聊天记录加载失败",
   "chat.load-earlier": "加载更早的消息",
   "chat.latest": "回到最新消息",

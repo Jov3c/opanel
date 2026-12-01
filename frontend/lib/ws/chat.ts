@@ -14,7 +14,12 @@ export interface ChatHistoryPage {
   messages: ChatMessage[]
 }
 
-export class ChatClient extends WebSocketClient<"init" | "message" | "send" | "sent" | "send-error" | "history" | "history-error" | "history-today" | "history-dates"> {
+export interface ChatArchiveStatus {
+  retrying: boolean
+  dropped: Record<string, number>
+}
+
+export class ChatClient extends WebSocketClient<"init" | "message" | "send" | "sent" | "send-error" | "history" | "history-error" | "history-today" | "history-dates" | "archive-status"> {
   constructor(private readonly disconnected: () => void) {
     super("/socket/chat");
   }

@@ -826,6 +826,8 @@
   "chat.next-month": "Nächster Monat",
   "chat.live": "Zurück zum Live-Chat",
   "chat.history-loading": "Nachrichten für diesen Tag werden geladen…",
+  "chat.archive-retrying": "Der Chatverlauf konnte nicht gespeichert werden. Neuer Versuch…",
+  "chat.archive-dropped": "Am {0} nicht gespeicherte Chatnachrichten: {1}.",
   "chat.error.history": "Chatverlauf konnte nicht geladen werden",
   "chat.load-earlier": "Ältere Nachrichten laden",
   "chat.latest": "Zur neuesten Nachricht",

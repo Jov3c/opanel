@@ -826,6 +826,8 @@
   "chat.next-month": "Mois suivant",
   "chat.live": "Retour au chat en direct",
   "chat.history-loading": "Chargement des messages du jour…",
+  "chat.archive-retrying": "Échec de l’enregistrement de l’historique du chat. Nouvelle tentative…",
+  "chat.archive-dropped": "Messages du {0} non enregistrés : {1}.",
   "chat.error.history": "Impossible de charger l’historique du chat",
   "chat.load-earlier": "Charger les messages précédents",
   "chat.latest": "Aller au dernier message",

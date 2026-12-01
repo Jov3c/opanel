@@ -35,6 +35,27 @@ const page = (messages: ReturnType<typeof message>[], hasEarlier = false, reques
   requestId, messages, hasEarlier
 });
 
+it("clears the archive retry warning after recovery and keeps the loss notice", () => {
+  render(
+    <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
+      <ChatPage/>
+    </VersionContext.Provider>
+  );
+  const retry = /chat\.archive-retrying|聊天记录写入失败/;
+  const dropped = /chat\.archive-dropped|有 12 条聊天消息未能归档/;
+  act(() => {
+    listeners.get("init")?.(page([]));
+    listeners.get("history-today")?.("2026-12-01");
+    listeners.get("archive-status")?.({ retrying: true, dropped: { "2026-12-01": 12 } });
+  });
+  expect(screen.getByText(retry)).toBeInTheDocument();
+  expect(screen.getByText(dropped)).toBeInTheDocument();
+
+  act(() => listeners.get("archive-status")?.({ retrying: false, dropped: { "2026-12-01": 12 } }));
+  expect(screen.queryByText(retry)).not.toBeInTheDocument();
+  expect(screen.getByText(dropped)).toBeInTheDocument();
+});
+
 it("requests older pages and searches beyond the live window", async () => {
   const { container } = render(
     <VersionContext.Provider value={createMockVersionContext({ chat: true })}>

@@ -826,6 +826,8 @@
   "chat.next-month": "다음 달",
   "chat.live": "실시간 채팅으로 돌아가기",
   "chat.history-loading": "이 날짜의 메시지를 불러오는 중…",
+  "chat.archive-retrying": "채팅 기록을 저장하지 못했습니다. 다시 시도하는 중…",
+  "chat.archive-dropped": "{0}에 저장되지 않은 채팅 메시지: {1}개.",
   "chat.error.history": "채팅 기록을 불러오지 못했습니다",
   "chat.load-earlier": "이전 메시지 불러오기",
   "chat.latest": "최신 메시지로 이동",

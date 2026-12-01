@@ -826,6 +826,8 @@
   "chat.next-month": "下個月",
   "chat.live": "返回即時聊天",
   "chat.history-loading": "正在載入當天的訊息…",
+  "chat.archive-retrying": "聊天記錄寫入失敗，正在重試…",
+  "chat.archive-dropped": "{0} 有 {1} 則聊天訊息未能歸檔。",
   "chat.error.history": "聊天記錄載入失敗",
   "chat.load-earlier": "載入較早的訊息",
   "chat.latest": "返回最新訊息",

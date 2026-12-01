@@ -826,6 +826,8 @@
   "chat.next-month": "Next month",
   "chat.live": "Back to live chat",
   "chat.history-loading": "Loading messages for this day…",
+  "chat.archive-retrying": "Could not save chat history. Retrying…",
+  "chat.archive-dropped": "Chat messages not saved for {0}: {1}.",
   "chat.error.history": "Could not load chat history",
   "chat.load-earlier": "Load earlier messages",
   "chat.latest": "Jump to latest",

@@ -11,7 +11,7 @@ import { VersionContext } from "@/contexts/api-context";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { ChatClient, type ChatHistoryPage, type ChatMessage } from "@/lib/ws/chat";
+import { ChatClient, type ChatArchiveStatus, type ChatHistoryPage, type ChatMessage } from "@/lib/ws/chat";
 import { ChatDatePicker } from "./chat-date-picker";
 import { SubPage } from "../sub-page";
 
@@ -31,6 +31,7 @@ export default function ChatPage() {
   const [liveHistory, setLiveHistory] = useState(EMPTY_PAGE);
   const [pausedLiveHistory, setPausedLiveHistory] = useState<ChatHistoryPage | null>(null);
   const [historyError, setHistoryError] = useState(false);
+  const [archiveStatus, setArchiveStatus] = useState<ChatArchiveStatus | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [searchString, setSearchString] = useState("");
@@ -81,6 +82,9 @@ export default function ChatPage() {
     });
     ws.subscribe("history-dates", (dates: string[]) => setAvailableDates(dates));
     ws.subscribe("history-today", (date: string) => setToday(date));
+    ws.subscribe("archive-status", (value: ChatArchiveStatus) => {
+      if(active) setArchiveStatus(value);
+    });
     ws.subscribe("history", (page: ChatHistoryPage) => {
       const pending = pendingHistory.current;
       if(!pending || page.requestId !== pending.id) return;
@@ -130,6 +134,9 @@ export default function ChatPage() {
 
   const browsing = Boolean(selectedDate || searchString);
   const archiveDate = selectedDate ?? today;
+  const archiveLosses = Object.entries(archiveStatus?.dropped ?? {})
+    .filter(([date]) => date === archiveDate || !availableDates.includes(date));
+  const retryingArchive = status === "connected" && archiveStatus?.retrying;
   const requestHistory = useCallback((date: string, query: string, caseSensitive: boolean, archiveView: boolean, before?: number) => {
     const id = ++requestId.current;
     pendingHistory.current = { id, browsing: archiveView, prepend: before !== undefined };
@@ -263,6 +270,12 @@ export default function ChatPage() {
                 )}
               </div>
             </div>
+            {(retryingArchive || archiveLosses.length > 0) && (
+              <div role="status" className="border-b bg-muted px-4 py-2 text-sm">
+                {retryingArchive && <p>{$("chat.archive-retrying")}</p>}
+                {archiveLosses.map(([date, count]) => <p key={date}>{$("chat.archive-dropped", date, count)}</p>)}
+              </div>
+            )}
             {showSearch && (
               <div className="border-b px-4 py-2">
                 <MessageSearch
