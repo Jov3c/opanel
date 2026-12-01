@@ -820,16 +820,16 @@
   "chat.search-empty": "Keine passenden Nachrichten",
   "chat.placeholder": "Nachricht an alle senden…",
   "chat.send": "Senden",
-  "chat.failed": "Nachricht konnte nicht gesendet werden",
+  "chat.error.send": "Nachricht konnte nicht gesendet werden",
   "chat.date": "Nach Datum anzeigen",
   "chat.previous-month": "Vorheriger Monat",
   "chat.next-month": "Nächster Monat",
   "chat.live": "Zurück zum Live-Chat",
   "chat.history-loading": "Nachrichten für diesen Tag werden geladen…",
-  "chat.history-failed": "Chatverlauf konnte nicht geladen werden",
+  "chat.error.history": "Chatverlauf konnte nicht geladen werden",
   "chat.load-earlier": "Ältere Nachrichten laden",
   "chat.latest": "Zur neuesten Nachricht",
   "chat.unavailable": "Chat ist auf diesem Server nicht verfügbar",
-  "chat.invalid": "Eine Zeile mit 1 bis 256 Zeichen eingeben",
-  "chat.rate": "Zu schnell gesendet. Versuche es gleich erneut."
+  "chat.error.invalid": "Eine Zeile mit 1 bis 256 Zeichen eingeben",
+  "chat.error.rate": "Zu schnell gesendet. Versuche es gleich erneut."
 }

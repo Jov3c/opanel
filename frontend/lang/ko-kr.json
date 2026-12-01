@@ -820,16 +820,16 @@
   "chat.search-empty": "일치하는 메시지가 없습니다",
   "chat.placeholder": "전체 메시지 보내기…",
   "chat.send": "보내기",
-  "chat.failed": "메시지를 보내지 못했습니다",
+  "chat.error.send": "메시지를 보내지 못했습니다",
   "chat.date": "날짜별 보기",
   "chat.previous-month": "이전 달",
   "chat.next-month": "다음 달",
   "chat.live": "실시간 채팅으로 돌아가기",
   "chat.history-loading": "이 날짜의 메시지를 불러오는 중…",
-  "chat.history-failed": "채팅 기록을 불러오지 못했습니다",
+  "chat.error.history": "채팅 기록을 불러오지 못했습니다",
   "chat.load-earlier": "이전 메시지 불러오기",
   "chat.latest": "최신 메시지로 이동",
   "chat.unavailable": "이 서버에서는 채팅을 사용할 수 없습니다",
-  "chat.invalid": "1~256자의 메시지를 한 줄로 입력하세요",
-  "chat.rate": "전송이 너무 빠릅니다. 잠시 후 다시 시도하세요."
+  "chat.error.invalid": "1~256자의 메시지를 한 줄로 입력하세요",
+  "chat.error.rate": "전송이 너무 빠릅니다. 잠시 후 다시 시도하세요."
 }

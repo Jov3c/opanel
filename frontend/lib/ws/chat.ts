@@ -8,8 +8,9 @@ export interface ChatMessage {
   text: string
 }
 
-export interface ChatDayHistory {
-  date: string
+export interface ChatHistoryPage {
+  requestId: number
+  hasEarlier: boolean
   messages: ChatMessage[]
 }
 

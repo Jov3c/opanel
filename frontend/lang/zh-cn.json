@@ -820,16 +820,16 @@
   "chat.search-empty": "没有匹配的聊天记录",
   "chat.placeholder": "向全服广播消息…",
   "chat.send": "发送",
-  "chat.failed": "消息发送失败",
+  "chat.error.send": "消息发送失败",
   "chat.date": "按日期查看",
   "chat.previous-month": "上个月",
   "chat.next-month": "下个月",
   "chat.live": "返回实时聊天",
   "chat.history-loading": "正在加载当天的消息…",
-  "chat.history-failed": "聊天记录加载失败",
+  "chat.error.history": "聊天记录加载失败",
   "chat.load-earlier": "加载更早的消息",
   "chat.latest": "回到最新消息",
   "chat.unavailable": "此服务端暂不支持聊天",
-  "chat.invalid": "请输入 1 至 256 个字符的单行消息",
-  "chat.rate": "发送太快，请稍后重试"
+  "chat.error.invalid": "请输入 1 至 256 个字符的单行消息",
+  "chat.error.rate": "发送太快，请稍后重试"
 }

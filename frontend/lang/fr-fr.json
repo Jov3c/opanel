@@ -820,16 +820,16 @@
   "chat.search-empty": "Aucun message correspondant",
   "chat.placeholder": "Diffuser un message…",
   "chat.send": "Envoyer",
-  "chat.failed": "Échec de l’envoi",
+  "chat.error.send": "Échec de l’envoi",
   "chat.date": "Consulter par date",
   "chat.previous-month": "Mois précédent",
   "chat.next-month": "Mois suivant",
   "chat.live": "Retour au chat en direct",
   "chat.history-loading": "Chargement des messages du jour…",
-  "chat.history-failed": "Impossible de charger l’historique du chat",
+  "chat.error.history": "Impossible de charger l’historique du chat",
   "chat.load-earlier": "Charger les messages précédents",
   "chat.latest": "Aller au dernier message",
   "chat.unavailable": "Le chat est indisponible sur ce serveur",
-  "chat.invalid": "Saisissez une ligne de 1 à 256 caractères",
-  "chat.rate": "Envoi trop rapide. Réessayez dans un instant."
+  "chat.error.invalid": "Saisissez une ligne de 1 à 256 caractères",
+  "chat.error.rate": "Envoi trop rapide. Réessayez dans un instant."
 }

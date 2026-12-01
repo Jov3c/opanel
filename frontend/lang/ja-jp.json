@@ -820,16 +820,16 @@
   "chat.search-empty": "一致するメッセージがありません",
   "chat.placeholder": "全体にメッセージを送信…",
   "chat.send": "送信",
-  "chat.failed": "メッセージを送信できませんでした",
+  "chat.error.send": "メッセージを送信できませんでした",
   "chat.date": "日付で表示",
   "chat.previous-month": "前の月",
   "chat.next-month": "次の月",
   "chat.live": "ライブチャットに戻る",
   "chat.history-loading": "この日のメッセージを読み込み中…",
-  "chat.history-failed": "チャット履歴を読み込めませんでした",
+  "chat.error.history": "チャット履歴を読み込めませんでした",
   "chat.load-earlier": "以前のメッセージを読み込む",
   "chat.latest": "最新のメッセージへ",
   "chat.unavailable": "このサーバーではチャットを利用できません",
-  "chat.invalid": "1～256文字の1行のメッセージを入力してください",
-  "chat.rate": "送信が早すぎます。少し待ってから再試行してください。"
+  "chat.error.invalid": "1～256文字の1行のメッセージを入力してください",
+  "chat.error.rate": "送信が早すぎます。少し待ってから再試行してください。"
 }

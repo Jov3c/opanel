@@ -1,8 +1,8 @@
 "use client";
 
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
-import { MessageSearch, matchesSearch, parseSearchRegex } from "@/components/message-search";
+import { MessageSearch } from "@/components/message-search";
 import { useKeydown } from "@/hooks/use-keydown";
 import { PlayerAvatar } from "@/components/player-avatar";
 import { Button } from "@/components/ui/button";
@@ -11,11 +11,12 @@ import { VersionContext } from "@/contexts/api-context";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { ChatClient, type ChatDayHistory, type ChatMessage } from "@/lib/ws/chat";
+import { ChatClient, type ChatHistoryPage, type ChatMessage } from "@/lib/ws/chat";
 import { ChatDatePicker } from "./chat-date-picker";
 import { SubPage } from "../sub-page";
 
 const CHAT_PAGE_SIZE = 100;
+const EMPTY_PAGE: ChatHistoryPage = { requestId: 0, messages: [], hasEarlier: false };
 
 export default function ChatPage() {
   const data = useContext(VersionContext);
@@ -26,14 +27,14 @@ export default function ChatPage() {
   const [availableDates, setAvailableDates] = useState<string[]>([]);
   const [today, setToday] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [dayHistory, setDayHistory] = useState<ChatDayHistory | null>(null);
-  const [historyError, setHistoryError] = useState<string | null>(null);
-  const [renderLimit, setRenderLimit] = useState(CHAT_PAGE_SIZE);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [dayHistory, setDayHistory] = useState(EMPTY_PAGE);
+  const [liveHistory, setLiveHistory] = useState(EMPTY_PAGE);
+  const [pausedLiveHistory, setPausedLiveHistory] = useState<ChatHistoryPage | null>(null);
+  const [historyError, setHistoryError] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [searchString, setSearchString] = useState("");
   const [searchCaseSensitive, setSearchCaseSensitive] = useState(false);
-  const [searchRegexMode, setSearchRegexMode] = useState(false);
   const [text, setText] = useState("");
   const [sentMessageId, setSentMessageId] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
@@ -43,7 +44,8 @@ export default function ChatPage() {
   const prependAnchor = useRef<{ element: Element, top: number } | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
-  const requestedDate = useRef<string | null>(null);
+  const requestId = useRef(0);
+  const pendingHistory = useRef<{ id: number, browsing: boolean, prepend: boolean } | null>(null);
   const client = useRef<ChatClient>(null);
 
   useEffect(() => {
@@ -55,32 +57,59 @@ export default function ChatPage() {
     const ws = new ChatClient(() => {
       if(!active) return;
       emitter.emit("loading-done");
+      pendingHistory.current = null;
+      prependAnchor.current = null;
+      setLoadingHistory(false);
       setStatus("disconnected");
       setSending(false);
     });
     client.current = ws;
-    ws.subscribe("init", (history: ChatMessage[]) => {
+    ws.subscribe("init", (history: ChatHistoryPage) => {
       emitter.emit("loading-done");
       pendingAnimations.current = [];
       setSentMessageId(null);
       prependAnchor.current = null;
       followLatest.current = true;
       setAwayFromBottom(false);
-      setRenderLimit(CHAT_PAGE_SIZE);
-      setMessages(history);
+      if(!pendingHistory.current?.browsing) {
+        pendingHistory.current = null;
+        setLoadingHistory(false);
+      }
+      setPausedLiveHistory(null);
+      setLiveHistory(history);
       setStatus("connected");
     });
     ws.subscribe("history-dates", (dates: string[]) => setAvailableDates(dates));
     ws.subscribe("history-today", (date: string) => setToday(date));
-    ws.subscribe("history", (history: ChatDayHistory) => {
-      if(history.date === requestedDate.current) setDayHistory(history);
+    ws.subscribe("history", (page: ChatHistoryPage) => {
+      const pending = pendingHistory.current;
+      if(!pending || page.requestId !== pending.id) return;
+      pendingHistory.current = null;
+      setLoadingHistory(false);
+      if(pending.prepend) {
+        const firstMessage = viewport.current?.querySelector("[data-chat-message-id]");
+        if(firstMessage) prependAnchor.current = { element: firstMessage, top: firstMessage.getBoundingClientRect().top };
+      }
+      if(pending.browsing) {
+        setDayHistory((current) => pending.prepend ? { ...page, messages: [...page.messages, ...current.messages] } : page);
+      } else {
+        setPausedLiveHistory((current) => current && { ...page, messages: [...page.messages, ...current.messages] });
+      }
     });
-    ws.subscribe("history-error", (date: string) => {
-      if(date === requestedDate.current) setHistoryError(date);
+    ws.subscribe("history-error", (id: number) => {
+      if(pendingHistory.current?.id !== id) return;
+      pendingHistory.current = null;
+      prependAnchor.current = null;
+      setLoadingHistory(false);
+      setHistoryError(true);
     });
     ws.subscribe("message", (message: ChatMessage) => {
       if(message.uuid) pendingAnimations.current.push(message.id);
-      setMessages((history) => [...history, message]);
+      setLiveHistory((history) => ({
+        ...history,
+        hasEarlier: history.hasEarlier || history.messages.length === CHAT_PAGE_SIZE,
+        messages: [...history.messages.slice(1 - CHAT_PAGE_SIZE), message]
+      }));
     });
     ws.subscribe("sent", (id: number) => {
       pendingAnimations.current.push(id);
@@ -99,9 +128,30 @@ export default function ChatPage() {
     };
   }, [supported, attempt, versionLoaded]);
 
+  const browsing = Boolean(selectedDate || searchString);
+  const archiveDate = selectedDate ?? today;
+  const requestHistory = useCallback((date: string, query: string, caseSensitive: boolean, archiveView: boolean, before?: number) => {
+    const id = ++requestId.current;
+    pendingHistory.current = { id, browsing: archiveView, prepend: before !== undefined };
+    setHistoryError(false);
+    setLoadingHistory(true);
+    try {
+      client.current?.send("history", { requestId: id, date, query, caseSensitive, before });
+    } catch {
+      pendingHistory.current = null;
+      prependAnchor.current = null;
+      setLoadingHistory(false);
+      setHistoryError(true);
+    }
+  }, []);
+
   useEffect(() => {
-    if(selectedDate && status === "connected") client.current?.send("history", selectedDate);
-  }, [selectedDate, status]);
+    if(!browsing || !archiveDate || status !== "connected") return;
+    const timer = window.setTimeout(() => {
+      requestHistory(archiveDate, searchString, searchCaseSensitive, true);
+    }, searchString ? 180 : 0);
+    return () => window.clearTimeout(timer);
+  }, [archiveDate, browsing, requestHistory, searchCaseSensitive, searchString, status]);
 
   const scrollToLatest = () => {
     const element = viewport.current;
@@ -109,19 +159,15 @@ export default function ChatPage() {
   };
 
   useEffect(() => {
-    if(followLatest.current) scrollToLatest();
-  }, [messages, dayHistory]);
-
-  useEffect(() => {
     const ids = pendingAnimations.current.splice(0);
-    if(selectedDate || !ids.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if(browsing || !ids.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     for(const id of ids) {
       viewport.current?.querySelector(`[data-chat-message-id="${id}"]`)?.animate(
         [{ opacity: 0.55, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
         { duration: 160, easing: "ease-out" }
       );
     }
-  }, [messages, sentMessageId, selectedDate]);
+  }, [liveHistory, sentMessageId, browsing]);
 
   useKeydown("f", { ctrl: true }, (event) => {
     if(!supported) return;
@@ -135,20 +181,11 @@ export default function ChatPage() {
     resetHistoryWindow();
   });
 
-  const matchingMessages = useMemo(() => {
-    const source = selectedDate ? (dayHistory?.date === selectedDate ? dayHistory.messages : []) : messages;
-    if(!searchString) return source;
-    const filter = searchRegexMode ? parseSearchRegex(searchString) : searchString;
-    return source.filter(({ name, text }) => (
-      matchesSearch(name, filter, searchCaseSensitive) || matchesSearch(text, filter, searchCaseSensitive)
-    ));
-  }, [messages, dayHistory, selectedDate, searchString, searchRegexMode, searchCaseSensitive]);
-  const visibleMessages = matchingMessages.slice(-renderLimit);
-  const emptyMessage = selectedDate && historyError === selectedDate
-    ? $("chat.history-failed")
-    : selectedDate && dayHistory?.date !== selectedDate && status === "connected"
-      ? $("chat.history-loading")
-      : $(searchString ? "chat.search-empty" : "chat.empty");
+  const currentPage = browsing ? dayHistory : (pausedLiveHistory ?? liveHistory);
+  const visibleMessages = currentPage.messages;
+  const emptyMessage = historyError
+    ? $("chat.error.history")
+    : loadingHistory ? $("chat.history-loading") : $(searchString ? "chat.search-empty" : "chat.empty");
 
   useLayoutEffect(() => {
     const element = viewport.current;
@@ -160,30 +197,31 @@ export default function ChatPage() {
     } else if(followLatest.current) {
       scrollToLatest();
     }
-  }, [renderLimit, searchString, searchRegexMode, searchCaseSensitive]);
+  }, [visibleMessages]);
 
   const resetHistoryWindow = () => {
+    pendingHistory.current = null;
     prependAnchor.current = null;
     followLatest.current = true;
     setAwayFromBottom(false);
-    setRenderLimit(CHAT_PAGE_SIZE);
+    setDayHistory(EMPTY_PAGE);
+    setLoadingHistory(false);
+    setHistoryError(false);
+    setPausedLiveHistory(null);
   };
 
   const selectDate = (date: string | null) => {
     if(date === selectedDate) return;
-    requestedDate.current = date;
     setSelectedDate(date);
-    setDayHistory(null);
-    setHistoryError(null);
     resetHistoryWindow();
   };
 
   const loadEarlier = () => {
-    const firstMessage = viewport.current?.querySelector("[data-chat-message-id]");
-    if(!firstMessage) return;
+    const oldest = visibleMessages[0];
+    if(!archiveDate || !oldest || loadingHistory || status !== "connected") return;
     followLatest.current = false;
-    prependAnchor.current = { element: firstMessage, top: firstMessage.getBoundingClientRect().top };
-    setRenderLimit((limit) => limit + CHAT_PAGE_SIZE);
+    if(!browsing) setPausedLiveHistory((current) => current ?? liveHistory);
+    requestHistory(archiveDate, searchString, searchCaseSensitive, browsing, oldest.id);
   };
 
   const send = () => {
@@ -229,6 +267,7 @@ export default function ChatPage() {
               <div className="border-b px-4 py-2">
                 <MessageSearch
                   placeholder={$("chat.search")}
+                  maxLength={256}
                   searchString={searchString}
                   setSearchString={(value) => {
                     setSearchString(value);
@@ -237,11 +276,6 @@ export default function ChatPage() {
                   searchCaseSensitive={searchCaseSensitive}
                   setSearchCaseSensitive={(value) => {
                     setSearchCaseSensitive(value);
-                    resetHistoryWindow();
-                  }}
-                  searchRegexMode={searchRegexMode}
-                  setSearchRegexMode={(value) => {
-                    setSearchRegexMode(value);
                     resetHistoryWindow();
                   }}/>
               </div>
@@ -252,16 +286,18 @@ export default function ChatPage() {
                 className="o-scrollbar flex-1 space-y-4 overflow-y-auto p-4"
                 onScroll={({ currentTarget }) => {
                   const nearBottom = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 32;
-                  followLatest.current = nearBottom;
+                  if(!browsing && !nearBottom) setPausedLiveHistory((current) => current ?? liveHistory);
+                  followLatest.current = nearBottom && (browsing || pausedLiveHistory === null);
                   setAwayFromBottom(!nearBottom);
                 }}>
-                {matchingMessages.length > renderLimit && (
+                {currentPage.hasEarlier && (
                   <div className="text-center">
-                    <Button variant="outline" size="sm" onClick={loadEarlier}>
+                    <Button variant="outline" size="sm" disabled={loadingHistory || status !== "connected"} onClick={loadEarlier}>
                       {$("chat.load-earlier")}
                     </Button>
                   </div>
                 )}
+                {historyError && visibleMessages.length > 0 && <p role="alert" className="text-center text-sm text-destructive">{$("chat.error.history")}</p>}
                 {visibleMessages.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>}
                 {visibleMessages.map(({ id, name, uuid, text, time }) => (
                   <div key={id} className={cn("flex flex-col items-start gap-1", !uuid && "items-end")}>
@@ -276,10 +312,20 @@ export default function ChatPage() {
                   </div>
                 ))}
               </div>
-              {awayFromBottom && (
+              {(awayFromBottom || (!browsing && pausedLiveHistory !== null)) && (
                 <Button variant="outline" size="sm" className="absolute bottom-2 left-1/2 -translate-x-1/2" onClick={() => {
-                  resetHistoryWindow();
-                  scrollToLatest();
+                  followLatest.current = true;
+                  setAwayFromBottom(false);
+                  if(!browsing && pausedLiveHistory) {
+                    if(pendingHistory.current && !pendingHistory.current.browsing) {
+                      pendingHistory.current = null;
+                      setLoadingHistory(false);
+                    }
+                    setPausedLiveHistory(null);
+                    setHistoryError(false);
+                  } else {
+                    scrollToLatest();
+                  }
                 }}>
                   {$("chat.latest")}
                 </Button>
@@ -302,7 +348,7 @@ export default function ChatPage() {
                     {$("chat.send")}
                   </Button>
                 </div>
-                {error && <p role="alert" className="mt-2 text-sm text-destructive">{error === "invalid" ? $("chat.invalid") : error === "rate" ? $("chat.rate") : $("chat.failed")}</p>}
+                {error && <p role="alert" className="mt-2 text-sm text-destructive">{error === "invalid" ? $("chat.error.invalid") : error === "rate" ? $("chat.error.rate") : $("chat.error.send")}</p>}
               </div>
             )}
           </section>

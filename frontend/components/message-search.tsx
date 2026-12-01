@@ -19,15 +19,16 @@ export function matchesSearch(text: string, filter: string | RegExp, caseSensiti
 }
 
 export function MessageSearch({
-  placeholder, searchString, setSearchString, searchCaseSensitive, setSearchCaseSensitive, searchRegexMode, setSearchRegexMode
+  placeholder, maxLength, searchString, setSearchString, searchCaseSensitive, setSearchCaseSensitive, searchRegexMode, setSearchRegexMode
 }: {
   placeholder: string
+  maxLength?: number
   searchString: string
   setSearchString: (value: string) => void
   searchCaseSensitive: boolean
   setSearchCaseSensitive: (value: boolean) => void
-  searchRegexMode: boolean
-  setSearchRegexMode: (value: boolean) => void
+  searchRegexMode?: boolean
+  setSearchRegexMode?: (value: boolean) => void
 }) {
   const searchInputRef = useRef<HTMLInputElement>(null);
   useKeydown("a", { ctrl: true }, () => searchInputRef.current?.select());
@@ -40,6 +41,7 @@ export function MessageSearch({
         autoFocus
         aria-label={placeholder}
         placeholder={placeholder}
+        maxLength={maxLength}
         value={searchString}
         onChange={(e) => setSearchString(e.target.value)}
         className={cn("px-2 text-xs!", googleSansCode.className)}
@@ -53,14 +55,16 @@ export function MessageSearch({
           className={cn("cursor-pointer transition-none hover:text-muted-foreground hover:bg-transparent!", searchCaseSensitive && "text-theme hover:text-theme")}>
           <CaseSensitive className="size-4"/>
         </InputGroupButton>
-        <InputGroupButton
-          onClick={() => {
-            setSearchRegexMode(!searchRegexMode);
-            searchInputRef.current?.focus();
-          }}
-          className={cn("cursor-pointer transition-none hover:text-muted-foreground hover:bg-transparent!", searchRegexMode && "text-theme hover:text-theme")}>
-          <Regex />
-        </InputGroupButton>
+        {setSearchRegexMode && (
+          <InputGroupButton
+            onClick={() => {
+              setSearchRegexMode(!searchRegexMode);
+              searchInputRef.current?.focus();
+            }}
+            className={cn("cursor-pointer transition-none hover:text-muted-foreground hover:bg-transparent!", searchRegexMode && "text-theme hover:text-theme")}>
+            <Regex />
+          </InputGroupButton>
+        )}
       </InputGroupAddon>
     </InputGroup>
   );

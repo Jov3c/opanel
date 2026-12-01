@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { VersionContext } from "@/contexts/api-context";
 import { createMockVersionContext } from "@/test/contexts-helper";
@@ -30,61 +30,73 @@ vi.mock("../sub-page", () => ({
   SubPage: ({ children }: { children: ReactNode }) => <main>{children}</main>
 }));
 
-it("renders history in batches and searches older retained messages", () => {
+const message = (id: number) => ({ id, time: id, name: "Server", text: `Message ${id}` });
+const page = (messages: ReturnType<typeof message>[], hasEarlier = false, requestId = 0) => ({
+  requestId, messages, hasEarlier
+});
+
+it("requests older pages and searches beyond the live window", async () => {
   const { container } = render(
     <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
       <ChatPage/>
     </VersionContext.Provider>
   );
-  const history = Array.from({ length: 3000 }, (_, index) => ({
-    id: index + 1,
-    time: index + 1,
-    name: "Server",
-    text: `Message ${index + 1}`
-  }));
-
-  act(() => listeners.get("init")?.(history));
-  const renderedCount = () => container.querySelectorAll("[data-chat-message-id]").length;
-  expect(renderedCount()).toBe(100);
-  expect(screen.getByText("Message 2901")).toBeInTheDocument();
-  expect(screen.queryByText("Message 2900")).not.toBeInTheDocument();
+  act(() => {
+    listeners.get("init")?.(page(Array.from({ length: 100 }, (_, index) => message(19901 + index)), true));
+    listeners.get("history-today")?.("2026-12-01");
+  });
+  const count = () => container.querySelectorAll("[data-chat-message-id]").length;
+  expect(count()).toBe(100);
 
   fireEvent.click(screen.getByRole("button", { name: /chat\.load-earlier|加载更早的消息/ }));
-  expect(renderedCount()).toBe(200);
-  expect(screen.getByText("Message 2900")).toBeInTheDocument();
+  expect(send).toHaveBeenLastCalledWith("history", expect.objectContaining({ requestId: 1, before: 19901 }));
+  act(() => listeners.get("history")?.(page(Array.from({ length: 100 }, (_, index) => message(19801 + index)), true, 1)));
+  expect(count()).toBe(200);
 
   fireEvent.keyDown(document.body, { key: "f", ctrlKey: true });
-  const search = screen.getByRole("textbox", { name: /chat\.search|搜索聊天记录/ });
-  fireEvent.change(search, { target: { value: "Message 1" } });
-  expect(renderedCount()).toBe(100);
-  fireEvent.change(search, { target: { value: "Message 1234" } });
-  expect(renderedCount()).toBe(1);
-  expect(screen.getByText("Message 1234")).toBeInTheDocument();
-
-  fireEvent.keyDown(document.body, { key: "Escape" });
-  expect(renderedCount()).toBe(100);
-  expect(screen.getByText("Message 3000")).toBeInTheDocument();
-
-  act(() => listeners.get("message")?.({
-    id: 3001, time: 3001, name: "Server", text: "Message 3001"
-  }));
-  expect(screen.getByText("Message 3001")).toBeInTheDocument();
-  fireEvent.keyDown(document.body, { key: "f", ctrlKey: true });
-  fireEvent.change(screen.getByRole("textbox", { name: /chat\.search|搜索聊天记录/ }), {
-    target: { value: "^Message 1$" }
-  });
-  const regexButton = container.querySelector("button:has(svg.lucide-regex)")!;
-  fireEvent.click(regexButton);
+  fireEvent.change(screen.getByRole("textbox", { name: /chat\.search|搜索聊天记录/ }), { target: { value: "oldest" } });
+  await waitFor(() => expect(send).toHaveBeenLastCalledWith("history", expect.objectContaining({
+    requestId: 2, date: "2026-12-01", query: "oldest"
+  })));
+  act(() => listeners.get("history")?.(page([message(1)], false, 1)));
+  expect(screen.queryByText("Message 1")).not.toBeInTheDocument();
+  act(() => listeners.get("history")?.(page([message(1)], false, 2)));
+  expect(count()).toBe(1);
   expect(screen.getByText("Message 1")).toBeInTheDocument();
 
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(count()).toBe(100);
+  act(() => listeners.get("message")?.(message(20001)));
+  expect(count()).toBe(100);
+  expect(screen.getByText("Message 20001")).toBeInTheDocument();
+  act(() => listeners.get("init")?.(page([])));
+  expect(count()).toBe(0);
+});
+
+it("keeps the earliest loaded message and cursor while new live messages arrive", () => {
+  render(
+    <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
+      <ChatPage/>
+    </VersionContext.Provider>
+  );
   act(() => {
-    listeners.get("init")?.([]);
-    listeners.get("history-today")?.("2026-12-02");
+    listeners.get("init")?.(page(Array.from({ length: 100 }, (_, index) => message(101 + index)), true));
+    listeners.get("history-today")?.("2026-12-01");
   });
+  const earlier = /chat\.load-earlier|加载更早的消息/;
+  fireEvent.click(screen.getByRole("button", { name: earlier }));
+  act(() => listeners.get("history")?.(page(Array.from({ length: 100 }, (_, index) => message(1 + index)), false, 1)));
+  act(() => listeners.get("message")?.(message(201)));
+  expect(screen.getByText("Message 1")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: earlier })).not.toBeInTheDocument();
+  expect(screen.queryByText("Message 201")).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: /chat\.latest|回到最新消息/ }));
+  expect(screen.getByText("Message 201")).toBeInTheDocument();
   expect(screen.queryByText("Message 1")).not.toBeInTheDocument();
 });
 
-it("requests the selected date and switches back to live chat", () => {
+it("requests the selected date and switches back to live chat", async () => {
   render(
     <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
       <ChatPage/>
@@ -93,7 +105,7 @@ it("requests the selected date and switches back to live chat", () => {
   const live = { id: 2, time: 2, name: "Server", text: "Live message" };
   const archived = { id: 1, time: 1, name: "Server", text: "Archived message" };
   act(() => {
-    listeners.get("init")?.([live]);
+    listeners.get("init")?.(page([live]));
     listeners.get("history-dates")?.(["2026-12-01"]);
     listeners.get("history-today")?.("2026-12-01");
   });
@@ -106,11 +118,11 @@ it("requests the selected date and switches back to live chat", () => {
   act(() => listeners.get("history-dates")?.(["2026-12-01", "2026-12-02"]));
   expect(screen.getByRole("button", { name: unavailable })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: date }));
-  expect(send).toHaveBeenCalledWith("history", "2026-12-01");
+  await waitFor(() => expect(send).toHaveBeenLastCalledWith("history", expect.objectContaining({ requestId: 1, date: "2026-12-01" })));
   expect(screen.queryByText("Live message")).not.toBeInTheDocument();
-  act(() => listeners.get("history")?.({ date: "2026-11-30", messages: [live] }));
+  act(() => listeners.get("history")?.(page([live], false, 0)));
   expect(screen.queryByText("Live message")).not.toBeInTheDocument();
-  act(() => listeners.get("history")?.({ date: "2026-12-01", messages: [archived] }));
+  act(() => listeners.get("history")?.(page([archived], false, 1)));
   expect(screen.getByText("Archived message")).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "2026-12-01" }));
