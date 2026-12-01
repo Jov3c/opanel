@@ -15,7 +15,6 @@ import { ChatClient, type ChatDayHistory, type ChatMessage } from "@/lib/ws/chat
 import { ChatDatePicker } from "./chat-date-picker";
 import { SubPage } from "../sub-page";
 
-const CHAT_HISTORY_LIMIT = 3000;
 const CHAT_PAGE_SIZE = 100;
 
 export default function ChatPage() {
@@ -79,7 +78,7 @@ export default function ChatPage() {
     });
     ws.subscribe("message", (message: ChatMessage) => {
       if(message.uuid) pendingAnimations.current.push(message.id);
-      setMessages((history) => [...history.slice(1 - CHAT_HISTORY_LIMIT), message]);
+      setMessages((history) => [...history, message]);
     });
     ws.subscribe("sent", (id: number) => {
       pendingAnimations.current.push(id);

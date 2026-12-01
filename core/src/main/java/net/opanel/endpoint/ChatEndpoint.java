@@ -32,7 +32,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public final class ChatEndpoint extends BaseEndpoint {
-    private static final int HISTORY_LIMIT = 3000;
     private static final Path LEGACY_HISTORY_FILE = OPanel.OPANEL_DIR_PATH.resolve("chat-history.json");
     private static final Path ARCHIVE_DIRECTORY = OPanel.OPANEL_DIR_PATH.resolve("chat");
     private static final Gson GSON = new Gson();
@@ -45,6 +44,7 @@ public final class ChatEndpoint extends BaseEndpoint {
     private final ChatFeature chat;
     private final List<Message> history = new ArrayList<>();
     private final List<Message> pendingArchive = new ArrayList<>();
+    private LocalDate liveDate = LocalDate.now();
     private record Client(String token, long lastSend) {}
 
     private final Map<Session, Client> clients = new HashMap<>();
@@ -69,6 +69,7 @@ public final class ChatEndpoint extends BaseEndpoint {
 
     @Override
     public synchronized void onConnect(WsContext ctx) {
+        rollLiveDate();
         sendLiveHistory(ctx.session);
         clients.put(ctx.session, new Client(ctx.cookie("token"), 0L));
         subscribe(ctx.session, "send", String.class, this::sendChat);
@@ -78,7 +79,17 @@ public final class ChatEndpoint extends BaseEndpoint {
 
     private void sendLiveHistory(Session session) {
         sendMessage(session, new Packet<>("init", List.copyOf(history)));
-        sendMessage(session, new Packet<>("history-today", LocalDate.now().toString()));
+        sendMessage(session, new Packet<>("history-today", liveDate.toString()));
+    }
+
+    private void rollLiveDate() {
+        LocalDate currentDate = LocalDate.now();
+        if(currentDate.equals(liveDate) || closed) return;
+        liveDate = currentDate;
+        history.clear();
+        for(var entry : List.copyOf(clients.entrySet())) {
+            if(isAuthorized(entry.getValue().token())) sendLiveHistory(entry.getKey());
+        }
     }
 
     private void sendDayHistory(WsContext ctx, String date) {
@@ -193,7 +204,8 @@ public final class ChatEndpoint extends BaseEndpoint {
         if(length > TEXT_LIMIT) text = text.substring(0, text.offsetByCodePoints(0, TEXT_LIMIT)) + "…";
         Message message = new Message(++messageId, time, name, uuid, text);
         pendingArchive.add(message);
-        if(history.size() == HISTORY_LIMIT) history.removeFirst();
+        rollLiveDate();
+        if(!messageDate(message).equals(liveDate)) return message.id();
         history.add(message);
         for(var entry : List.copyOf(clients.entrySet())) {
             var session = entry.getKey();
@@ -209,20 +221,11 @@ public final class ChatEndpoint extends BaseEndpoint {
     }
 
     private void loadHistory() {
-        Map<Long, Message> recent = new TreeMap<>();
-        LocalDate day = LocalDate.now();
+        Map<Long, Message> today = new TreeMap<>();
         try {
-            if(Files.isDirectory(ARCHIVE_DIRECTORY)) {
-                try(var files = Files.list(ARCHIVE_DIRECTORY)) {
-                    for(Path file : files.filter(path -> path.getFileName().toString().matches("[0-9]{4}-[0-9]{2}-[0-9]{2}\\.jsonl")).sorted(java.util.Comparator.reverseOrder()).toList()) {
-                        if(recent.size() >= HISTORY_LIMIT) break;
-                        day = LocalDate.parse(file.getFileName().toString().substring(0, 10));
-                        recent.putAll(readArchive(day));
-                    }
-                }
-            }
-        } catch (IOException | DateTimeParseException e) {
-            plugin.logger.warn("Could not read recent chat history.");
+            today.putAll(readArchive(liveDate));
+        } catch (IOException e) {
+            plugin.logger.warn("Could not read today's chat history.");
         }
         if(Files.exists(LEGACY_HISTORY_FILE)) {
             try(var reader = Files.newBufferedReader(LEGACY_HISTORY_FILE)) {
@@ -231,20 +234,21 @@ public final class ChatEndpoint extends BaseEndpoint {
                     for(Message message : saved) {
                         if(message == null || message.name() == null || message.text() == null) continue;
                         pendingArchive.add(message);
-                        recent.putIfAbsent(message.id(), message);
+                        if(messageDate(message).equals(liveDate)) today.putIfAbsent(message.id(), message);
                     }
                 }
             } catch (IOException | JsonParseException e) {
                 plugin.logger.warn("Could not read legacy chat history.");
             }
         }
-        history.addAll(recent.values().stream().skip(Math.max(0, recent.size() - HISTORY_LIMIT)).toList());
+        history.addAll(today.values());
         for(Message message : history) messageId = Math.max(messageId, message.id());
     }
 
     private void flushHistory() {
         List<Message> snapshot;
         synchronized(this) {
+            rollLiveDate();
             if(pendingArchive.isEmpty()) return;
             snapshot = List.copyOf(pendingArchive);
         }

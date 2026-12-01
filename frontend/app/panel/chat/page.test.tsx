@@ -65,7 +65,23 @@ it("renders history in batches and searches older retained messages", () => {
   expect(renderedCount()).toBe(100);
   expect(screen.getByText("Message 3000")).toBeInTheDocument();
 
+  act(() => listeners.get("message")?.({
+    id: 3001, time: 3001, name: "Server", text: "Message 3001"
+  }));
+  expect(screen.getByText("Message 3001")).toBeInTheDocument();
+  fireEvent.keyDown(document.body, { key: "f", ctrlKey: true });
+  fireEvent.change(screen.getByRole("textbox", { name: /chat\.search|搜索聊天记录/ }), {
+    target: { value: "^Message 1$" }
+  });
+  const regexButton = container.querySelector("button:has(svg.lucide-regex)")!;
+  fireEvent.click(regexButton);
+  expect(screen.getByText("Message 1")).toBeInTheDocument();
 
+  act(() => {
+    listeners.get("init")?.([]);
+    listeners.get("history-today")?.("2026-12-02");
+  });
+  expect(screen.queryByText("Message 1")).not.toBeInTheDocument();
 });
 
 it("requests the selected date and switches back to live chat", () => {
