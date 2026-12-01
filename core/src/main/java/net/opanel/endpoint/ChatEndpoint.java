@@ -71,8 +71,12 @@ public final class ChatEndpoint extends BaseEndpoint {
 
         String text = input.strip();
         chat.broadcastChat(text, success -> {
-            if(success) publish(System.currentTimeMillis(), "Server", null, text);
-            sendMessage(ctx.session, new Packet<>(success ? "sent" : "send-error", success ? null : "failed"));
+            if(success) {
+                Long id = publish(System.currentTimeMillis(), "Server", null, text);
+                if(id != null) sendMessage(ctx.session, new Packet<>("sent", id));
+            } else {
+                sendMessage(ctx.session, new Packet<>("send-error", "failed"));
+            }
         });
     }
 
@@ -81,8 +85,8 @@ public final class ChatEndpoint extends BaseEndpoint {
         return token != null && JwtManager.verifyToken(token, config.accessKey, config.salt);
     }
 
-    private synchronized void publish(long time, String name, String uuid, String text) {
-        if(closed) return;
+    private synchronized Long publish(long time, String name, String uuid, String text) {
+        if(closed) return null;
         int length = text.codePointCount(0, text.length());
         if(length > TEXT_LIMIT) text = text.substring(0, text.offsetByCodePoints(0, TEXT_LIMIT)) + "…";
         Message message = new Message(++messageId, time, name, uuid, text);
@@ -93,6 +97,7 @@ public final class ChatEndpoint extends BaseEndpoint {
             if(isAuthorized(entry.getValue().token())) sendMessage(session, new Packet<>("message", message));
             else session.close(1008, "Unauthorized.", org.eclipse.jetty.websocket.api.Callback.NOOP);
         }
+        return message.id();
     }
 
     @Override

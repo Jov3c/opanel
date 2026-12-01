@@ -26,9 +26,11 @@ export default function ChatPage() {
   const [searchCaseSensitive, setSearchCaseSensitive] = useState(false);
   const [searchRegexMode, setSearchRegexMode] = useState(false);
   const [text, setText] = useState("");
+  const [sentMessageId, setSentMessageId] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<"invalid" | "rate" | "failed" | null>(null);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
+  const pendingAnimations = useRef<number[]>([]);
   const viewport = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
   const client = useRef<ChatClient>(null);
@@ -48,13 +50,18 @@ export default function ChatPage() {
     client.current = ws;
     ws.subscribe("init", (history: ChatMessage[]) => {
       emitter.emit("loading-done");
+      pendingAnimations.current = [];
+      setSentMessageId(null);
       setMessages(history);
       setStatus("connected");
     });
     ws.subscribe("message", (message: ChatMessage) => {
+      if(message.uuid) pendingAnimations.current.push(message.id);
       setMessages((history) => [...history.slice(-199), message]);
     });
-    ws.subscribe("sent", () => {
+    ws.subscribe("sent", (id: number) => {
+      pendingAnimations.current.push(id);
+      setSentMessageId(id);
       setSending(false);
       setText("");
     });
@@ -77,6 +84,17 @@ export default function ChatPage() {
   useEffect(() => {
     if(followLatest.current) scrollToLatest();
   }, [messages]);
+
+  useEffect(() => {
+    const ids = pendingAnimations.current.splice(0);
+    if(!ids.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for(const id of ids) {
+      viewport.current?.querySelector(`[data-chat-message-id="${id}"]`)?.animate(
+        [{ opacity: 0.55, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
+        { duration: 160, easing: "ease-out" }
+      );
+    }
+  }, [messages, sentMessageId]);
 
   useKeydown("f", { ctrl: true }, (event) => {
     if(!supported) return;
@@ -160,7 +178,7 @@ export default function ChatPage() {
                         {new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </time>
                     </div>
-                    <p className={cn("max-w-[90%] rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]", !uuid && "bg-primary text-primary-foreground")}>{text}</p>
+                    <p data-chat-message-id={id} className={cn("max-w-[90%] rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]", !uuid && "bg-primary text-primary-foreground")}>{text}</p>
                   </div>
                 ))}
               </div>
