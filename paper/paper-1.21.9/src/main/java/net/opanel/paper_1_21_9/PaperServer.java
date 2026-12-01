@@ -9,6 +9,7 @@ import net.opanel.paper_helper.BasePaperServer;
 import net.opanel.paper_helper.utils.PaperUtils;
 import net.opanel.common.*;
 import net.opanel.exception.MissingPlayerCacheException;
+import net.opanel.common.features.ChatFeature;
 import net.opanel.common.features.PaperConfigFeature;
 import net.opanel.common.features.CodeOfConductFeature;
 import net.opanel.exception.ActLaterException;
@@ -24,10 +25,12 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
-public class PaperServer extends BasePaperServer implements OPanelServer, CodeOfConductFeature, PaperConfigFeature {
+
+public class PaperServer extends BasePaperServer implements OPanelServer, CodeOfConductFeature, PaperConfigFeature, ChatFeature {
     private final PaperChunkAccessor chunkAccessor;
 
     public PaperServer(Main plugin, Server server) {
@@ -140,6 +143,19 @@ public class PaperServer extends BasePaperServer implements OPanelServer, CodeOf
     @Override
     public OPanelWhitelist getWhitelist() {
         return new PaperWhitelist((Main) plugin, server, server.getWhitelistedPlayers());
+    }
+
+    @Override
+    public void broadcastChat(String text, Consumer<Boolean> completed) {
+        runner.runTask(() -> {
+            boolean success = false;
+            try {
+                success = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "minecraft:say " + text);
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("Chat broadcast failed.");
+            }
+            completed.accept(success);
+        });
     }
 
     @Override

@@ -88,6 +88,7 @@
   "sidebar.server.dashboard": "ダッシュボード",
   "sidebar.server.monitor": "監視",
   "sidebar.server.terminal": "バックグラウンド",
+  "sidebar.server.chat": "チャット",
   "sidebar.server.map": "マップ",
   "sidebar.management": "管理",
   "sidebar.management.saves": "アーカイブ",
@@ -808,5 +809,19 @@
   "settings.update.release-note.title": "{0} 更新ログ",
   "settings.update.preview-channel": "プレビュー版",
   "settings.update.download-update": "ダウンロード",
-  "settings.reset": "デフォルト設定に戻す"
+  "settings.reset": "デフォルト設定に戻す",
+
+  "chat.connecting": "接続中",
+  "chat.connected": "接続済み",
+  "chat.disconnected": "切断済み",
+  "chat.reconnect": "再接続",
+  "chat.empty": "メッセージはまだありません",
+  "chat.placeholder": "全体にメッセージを送信…",
+  "chat.send": "送信",
+  "chat.sending": "送信中…",
+  "chat.failed": "メッセージを送信できませんでした",
+  "chat.latest": "最新のメッセージへ",
+  "chat.unavailable": "このサーバーではチャットを利用できません",
+  "chat.invalid": "1～256文字の1行のメッセージを入力してください",
+  "chat.rate": "送信が早すぎます。少し待ってから再試行してください。"
 }

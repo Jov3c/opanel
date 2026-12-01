@@ -88,6 +88,7 @@
   "sidebar.server.dashboard": "Dashboard",
   "sidebar.server.monitor": "Monitor",
   "sidebar.server.terminal": "Terminal",
+  "sidebar.server.chat": "Chat",
   "sidebar.server.map": "Map",
   "sidebar.management": "Management",
   "sidebar.management.saves": "Saves",
@@ -808,5 +809,19 @@
   "settings.update.release-note.title": "{0} Release Notes",
   "settings.update.preview-channel": "Preview Channel",
   "settings.update.download-update": "Download",
-  "settings.reset": "Reset Settings"
+  "settings.reset": "Reset Settings",
+
+  "chat.connecting": "Connecting",
+  "chat.connected": "Connected",
+  "chat.disconnected": "Disconnected",
+  "chat.reconnect": "Reconnect",
+  "chat.empty": "No chat messages yet",
+  "chat.placeholder": "Broadcast a message…",
+  "chat.send": "Send",
+  "chat.sending": "Sending…",
+  "chat.failed": "Message could not be sent",
+  "chat.latest": "Jump to latest",
+  "chat.unavailable": "Chat is unavailable on this server",
+  "chat.invalid": "Enter a single line of 1 to 256 characters",
+  "chat.rate": "Sending too quickly. Try again shortly."
 }

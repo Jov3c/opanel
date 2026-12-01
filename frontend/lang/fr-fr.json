@@ -88,6 +88,7 @@
   "sidebar.server.dashboard": "Tableau de bord",
   "sidebar.server.monitor": "Surveillance",
   "sidebar.server.terminal": "Console",
+  "sidebar.server.chat": "Chat",
   "sidebar.server.map": "Carte",
   "sidebar.management": "Gestion",
   "sidebar.management.saves": "Mondes",
@@ -808,5 +809,19 @@
   "settings.update.release-note.title": "Notes de mise à jour - {0}",
   "settings.update.preview-channel": "Version bêta / aperçu",
   "settings.update.download-update": "Télécharger la mise à jour",
-  "settings.reset": "Restaurer les paramètres par défaut"
+  "settings.reset": "Restaurer les paramètres par défaut",
+
+  "chat.connecting": "Connexion",
+  "chat.connected": "Connecté",
+  "chat.disconnected": "Déconnecté",
+  "chat.reconnect": "Reconnecter",
+  "chat.empty": "Aucun message",
+  "chat.placeholder": "Diffuser un message…",
+  "chat.send": "Envoyer",
+  "chat.sending": "Envoi…",
+  "chat.failed": "Échec de l’envoi",
+  "chat.latest": "Aller au dernier message",
+  "chat.unavailable": "Le chat est indisponible sur ce serveur",
+  "chat.invalid": "Saisissez une ligne de 1 à 256 caractères",
+  "chat.rate": "Envoi trop rapide. Réessayez dans un instant."
 }

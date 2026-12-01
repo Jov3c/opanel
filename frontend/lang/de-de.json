@@ -88,6 +88,7 @@
   "sidebar.server.dashboard": "Dashboard",
   "sidebar.server.monitor": "Monitor",
   "sidebar.server.terminal": "Konsole",
+  "sidebar.server.chat": "Chat",
   "sidebar.server.map": "Karte",
   "sidebar.management": "Verwaltung",
   "sidebar.management.saves": "Welten",
@@ -808,5 +809,19 @@
   "settings.update.release-note.title": "Versionshinweise - {0}",
   "settings.update.preview-channel": "Beta- / Vorschauversion",
   "settings.update.download-update": "Update herunterladen",
-  "settings.reset": "Auf Standardeinstellungen zurücksetzen"
+  "settings.reset": "Auf Standardeinstellungen zurücksetzen",
+
+  "chat.connecting": "Verbindung wird hergestellt",
+  "chat.connected": "Verbunden",
+  "chat.disconnected": "Getrennt",
+  "chat.reconnect": "Neu verbinden",
+  "chat.empty": "Noch keine Nachrichten",
+  "chat.placeholder": "Nachricht an alle senden…",
+  "chat.send": "Senden",
+  "chat.sending": "Wird gesendet…",
+  "chat.failed": "Nachricht konnte nicht gesendet werden",
+  "chat.latest": "Zur neuesten Nachricht",
+  "chat.unavailable": "Chat ist auf diesem Server nicht verfügbar",
+  "chat.invalid": "Eine Zeile mit 1 bis 256 Zeichen eingeben",
+  "chat.rate": "Zu schnell gesendet. Versuche es gleich erneut."
 }

@@ -88,6 +88,7 @@
   "sidebar.server.dashboard": "仪表盘",
   "sidebar.server.monitor": "监控",
   "sidebar.server.terminal": "后台",
+  "sidebar.server.chat": "聊天",
   "sidebar.server.map": "地图",
   "sidebar.management": "管理",
   "sidebar.management.saves": "存档",
@@ -808,5 +809,19 @@
   "settings.update.release-note.title": "{0} 更新日志",
   "settings.update.preview-channel": "预览版",
   "settings.update.download-update": "下载更新",
-  "settings.reset": "恢复默认设置"
+  "settings.reset": "恢复默认设置",
+
+  "chat.connecting": "连接中",
+  "chat.connected": "已连接",
+  "chat.disconnected": "已断开",
+  "chat.reconnect": "重新连接",
+  "chat.empty": "暂无聊天消息",
+  "chat.placeholder": "向全服广播消息…",
+  "chat.send": "发送",
+  "chat.sending": "发送中…",
+  "chat.failed": "消息发送失败",
+  "chat.latest": "回到最新消息",
+  "chat.unavailable": "此服务端暂不支持聊天",
+  "chat.invalid": "请输入 1 至 256 个字符的单行消息",
+  "chat.rate": "发送太快，请稍后重试"
 }

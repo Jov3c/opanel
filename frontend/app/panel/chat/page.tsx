@@ -1,0 +1,159 @@
+"use client";
+
+import { useContext, useEffect, useRef, useState } from "react";
+import { Send } from "lucide-react";
+import { PlayerAvatar } from "@/components/player-avatar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { VersionContext } from "@/contexts/api-context";
+import { $ } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { ChatClient, type ChatMessage } from "@/lib/ws/chat";
+import { SubPage } from "../sub-page";
+
+export default function ChatPage() {
+  const data = useContext(VersionContext);
+  const supported = data?.chat === true;
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<"invalid" | "rate" | "failed" | null>(null);
+  const [awayFromBottom, setAwayFromBottom] = useState(false);
+  const viewport = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
+  const client = useRef<ChatClient>(null);
+
+  useEffect(() => {
+    if(!supported) return;
+    let active = true;
+    const ws = new ChatClient(() => {
+      if(!active) return;
+      setStatus("disconnected");
+      setSending(false);
+    });
+    client.current = ws;
+    ws.subscribe("init", (history: ChatMessage[]) => {
+      setMessages(history);
+      setStatus("connected");
+    });
+    ws.subscribe("message", (message: ChatMessage) => {
+      setMessages((history) => [...history.slice(-199), message]);
+    });
+    ws.subscribe("sent", () => {
+      setSending(false);
+      setText("");
+    });
+    ws.subscribe("send-error", (reason: "invalid" | "rate" | "failed") => {
+      setSending(false);
+      setError(reason);
+    });
+    return () => {
+      active = false;
+      client.current = null;
+      ws.close();
+    };
+  }, [supported, attempt]);
+
+  const scrollToLatest = () => {
+    const element = viewport.current;
+    if(element) element.scrollTop = element.scrollHeight;
+  };
+
+  useEffect(() => {
+    if(followLatest.current) scrollToLatest();
+  }, [messages]);
+
+  const send = () => {
+    if(status !== "connected" || sending || !client.current || !text.trim()) return;
+    if([...text].length > 256) {
+      setError("invalid");
+      return;
+    }
+    setError(null);
+    setSending(true);
+    try {
+      client.current.send("send", text);
+    } catch {
+      setSending(false);
+      setError("failed");
+    }
+  };
+
+  return (
+    <SubPage title={$("sidebar.server.chat")} showHeader={false} className="min-h-0 gap-0">
+      {!supported
+        ? <p className="text-muted-foreground">{data ? $("chat.unavailable") : $("chat.connecting")}</p>
+        : (
+          <section className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col overflow-hidden rounded-xl border bg-background">
+            <div className="flex items-center justify-between gap-3 border-b px-4 py-2">
+              <span role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span className={cn("size-2 rounded-full bg-muted-foreground", status === "connected" && "bg-green-500")}/>
+                {status === "connected" ? $("chat.connected") : status === "connecting" ? $("chat.connecting") : $("chat.disconnected")}
+              </span>
+              {status === "disconnected" && (
+                <Button variant="outline" size="sm" onClick={() => {
+                  setStatus("connecting");
+                  setAttempt((value) => value + 1);
+                }}>
+                  {$("chat.reconnect")}
+                </Button>
+              )}
+            </div>
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <div
+                ref={viewport}
+                className="o-scrollbar flex-1 space-y-4 overflow-y-auto p-4"
+                onScroll={({ currentTarget }) => {
+                  const nearBottom = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 32;
+                  followLatest.current = nearBottom;
+                  setAwayFromBottom(!nearBottom);
+                }}>
+                {messages.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{$("chat.empty")}</p>}
+                {messages.map(({ id, name, uuid, text, time }) => (
+                  <div key={id} className={cn("flex flex-col items-start gap-1", !uuid && "items-end")}>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      {uuid && <PlayerAvatar name={name} className="rounded-sm"/>}
+                      <span className="font-semibold text-foreground">{name}</span>
+                      <time dateTime={new Date(time).toISOString()}>
+                        {new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </time>
+                    </div>
+                    <p className={cn("max-w-[90%] rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]", !uuid && "bg-primary text-primary-foreground")}>{text}</p>
+                  </div>
+                ))}
+              </div>
+              {awayFromBottom && (
+                <Button variant="outline" size="sm" className="absolute bottom-2 left-1/2 -translate-x-1/2" onClick={() => {
+                  followLatest.current = true;
+                  setAwayFromBottom(false);
+                  scrollToLatest();
+                }}>
+                  {$("chat.latest")}
+                </Button>
+              )}
+            </div>
+            <div className="border-t p-3">
+              <div className="flex items-center gap-2">
+                <Input
+                  aria-label={$("chat.placeholder")}
+                  placeholder={$("chat.placeholder")}
+                  value={text}
+                  readOnly={sending}
+                  onChange={(event) => setText(event.target.value)}
+                  onKeyDown={(event) => {
+                    if(event.key === "Enter" && !event.nativeEvent.isComposing) send();
+                  }}/>
+                <Button disabled={status !== "connected" || sending || !text.trim()} onClick={send}>
+                  <Send />
+                  {sending ? $("chat.sending") : $("chat.send")}
+                </Button>
+              </div>
+              {error && <p role="alert" className="mt-2 text-sm text-destructive">{error === "invalid" ? $("chat.invalid") : error === "rate" ? $("chat.rate") : $("chat.failed")}</p>}
+            </div>
+          </section>
+        )}
+    </SubPage>
+  );
+}
