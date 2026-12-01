@@ -6,6 +6,7 @@ import { PlayerAvatar } from "@/components/player-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { VersionContext } from "@/contexts/api-context";
+import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ChatClient, type ChatMessage } from "@/lib/ws/chat";
@@ -14,6 +15,7 @@ import { SubPage } from "../sub-page";
 export default function ChatPage() {
   const data = useContext(VersionContext);
   const supported = data?.chat === true;
+  const versionLoaded = data !== undefined;
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -26,15 +28,20 @@ export default function ChatPage() {
   const client = useRef<ChatClient>(null);
 
   useEffect(() => {
-    if(!supported) return;
+    if(!supported) {
+      if(versionLoaded) emitter.emit("loading-done");
+      return;
+    }
     let active = true;
     const ws = new ChatClient(() => {
       if(!active) return;
+      emitter.emit("loading-done");
       setStatus("disconnected");
       setSending(false);
     });
     client.current = ws;
     ws.subscribe("init", (history: ChatMessage[]) => {
+      emitter.emit("loading-done");
       setMessages(history);
       setStatus("connected");
     });
@@ -54,7 +61,7 @@ export default function ChatPage() {
       client.current = null;
       ws.close();
     };
-  }, [supported, attempt]);
+  }, [supported, attempt, versionLoaded]);
 
   const scrollToLatest = () => {
     const element = viewport.current;
