@@ -1,0 +1,47 @@
+import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.artifacts.repositories.ArtifactRepository
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+// Use the CI mirror for Maven Central repositories and artifact fallbacks,
+// including the fallback in Fabric Loom's Mojang repository.
+def mirrorUrl = URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
+
+def isMavenCentralUrl = { URI uri ->
+    if (uri == null) {
+        return false
+    }
+    def str = uri.toString()
+    return str.startsWith('https://repo.maven.apache.org/maven2') ||
+        str.startsWith('https://repo1.maven.org/maven2')
+}
+
+def rewriteRepo = { ArtifactRepository repo ->
+    if (!(repo instanceof MavenArtifactRepository)) {
+        return
+    }
+    if (isMavenCentralUrl(repo.url)) {
+        repo.url = mirrorUrl
+    }
+    def artifactUrls = repo.artifactUrls
+    if (artifactUrls != null && artifactUrls.any(isMavenCentralUrl)) {
+        repo.setArtifactUrls(artifactUrls.collect { URI u ->
+            isMavenCentralUrl(u) ? mirrorUrl : u
+        })
+    }
+}
+
+def redirectMavenCentral = { RepositoryHandler repos ->
+    repos.all { ArtifactRepository repo ->
+        rewriteRepo(repo)
+    }
+}
+
+gradle.beforeSettings { settings ->
+    redirectMavenCentral(settings.pluginManagement.repositories)
+    redirectMavenCentral(settings.dependencyResolutionManagement.repositories)
+}
+
+gradle.beforeProject { project ->
+    redirectMavenCentral(project.buildscript.repositories)
+    redirectMavenCentral(project.repositories)
+}
