@@ -20,7 +20,7 @@ import { SubPage } from "../sub-page";
 import { changeSettings, getSettings } from "@/lib/settings";
 import { googleSansCode } from "@/lib/fonts";
 import { $ } from "@/lib/i18n";
-import { getLogLevels, TerminalClient } from "@/lib/ws/terminal";
+import { type ConsoleLogType, getLogLevels, getSupportedConsoleLogTypes, resolveConsoleLogTypes, TerminalClient } from "@/lib/ws/terminal";
 import { Toggle } from "@/components/ui/toggle";
 import { CreateShortcutDialog } from "./create-shortcut-dialog";
 import { HistorySheet } from "./history-sheet";
@@ -38,6 +38,7 @@ import {
   InputGroupButton,
   InputGroupInput
 } from "@/components/ui/input-group";
+import { serverType } from "@/lib/global";
 import { useKeydown } from "@/hooks/use-keydown";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -65,6 +66,10 @@ export default function Terminal() {
   const [autocompleteList, setAutocompleteList] = useState<string[]>([]);
   const [historyList, setHistoryList] = useState<string[]>(getSettings("state.terminal.history"));
   const historyIndexRef = useRef(historyList.length);
+  const supportedLogTypes = getSupportedConsoleLogTypes(serverType);
+  const [logTypes, setLogTypes] = useState<ConsoleLogType[]>(() => resolveConsoleLogTypes(
+    getSettings("terminal.log-types"), getSettings("terminal.log-levels"), supportedLogTypes
+  ));
   const [showInfoLevel, setShowInfoLevel] = useState(getSettings("terminal.log-levels").includes("INFO"));
   const [showWarnLevel, setShowWarnLevel] = useState(getSettings("terminal.log-levels").includes("WARN"));
   const [showErrorLevel, setShowErrorLevel] = useState(getSettings("terminal.log-levels").includes("ERROR"));
@@ -209,6 +214,10 @@ export default function Terminal() {
   }, [shortcuts]);
 
   useEffect(() => {
+    if(getSupportedConsoleLogTypes(serverType).length) changeSettings("terminal.log-types", logTypes);
+  }, [logTypes]);
+
+  useEffect(() => {
     changeSettings("terminal.log-levels", getLogLevels(showInfoLevel, showWarnLevel, showErrorLevel));
   }, [showInfoLevel, showWarnLevel, showErrorLevel]);
 
@@ -248,6 +257,8 @@ export default function Terminal() {
         ref={terminalContainerRef}>
         <TerminalViewer
           client={client}
+          logTypes={logTypes}
+          supportedLogTypes={supportedLogTypes}
           levels={getLogLevels(showInfoLevel, showWarnLevel, showErrorLevel)}
           filter={searchRegexMode ? parseRegex(searchString) : searchString}
           filterCaseSensitive={searchCaseSensitive}
@@ -358,15 +369,35 @@ export default function Terminal() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className={googleSansCode.className}>
-              <DropdownMenuCheckboxItem checked={showInfoLevel} onCheckedChange={setShowInfoLevel}>
+              <DropdownMenuCheckboxItem
+                checked={showInfoLevel}
+                onCheckedChange={setShowInfoLevel}
+                onSelect={(event) => event.preventDefault()}>
                 INFO
               </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem checked={showWarnLevel} onCheckedChange={setShowWarnLevel}>
+              <DropdownMenuCheckboxItem
+                checked={showWarnLevel}
+                onCheckedChange={setShowWarnLevel}
+                onSelect={(event) => event.preventDefault()}>
                 WARN
               </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem checked={showErrorLevel} onCheckedChange={setShowErrorLevel}>
+              <DropdownMenuCheckboxItem
+                checked={showErrorLevel}
+                onCheckedChange={setShowErrorLevel}
+                onSelect={(event) => event.preventDefault()}>
                 ERROR
               </DropdownMenuCheckboxItem>
+              {supportedLogTypes.map((type) => (
+                <DropdownMenuCheckboxItem
+                  key={type}
+                  checked={logTypes.includes(type)}
+                  onSelect={(event) => event.preventDefault()}
+                  onCheckedChange={(checked) => {
+                    setLogTypes((current) => checked ? [...current, type] : current.filter((value) => value !== type));
+                  }}>
+                  {type}
+                </DropdownMenuCheckboxItem>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
           <AutocompleteInput
